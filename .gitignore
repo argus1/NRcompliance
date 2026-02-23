@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.pyw
+
+# Runtime data (local storage placeholder)
+code/compliance_sessions.json
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment variable files
+.env
+.env.*
+
+# Editor
+.vscode/settings.json

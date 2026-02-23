@@ -1,0 +1,12 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "git-commit-push",
+      "type": "shell",
+      "command": "git -C /workspaces/NRcompliance add -A && git -C /workspaces/NRcompliance commit -m 'Add Flask backend, ISO 22077 checklist, session fields, AI assistant placeholder, setup guide, and .gitignore' && git -C /workspaces/NRcompliance push origin main",
+      "group": "build",
+      "problemMatcher": []
+    }
+  ]
+}
