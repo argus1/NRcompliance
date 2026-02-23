@@ -1,2 +1,2 @@
 # NRcompliance
-Web-based tool for Neural Recording Standard Compliance
+Tool for evaluating Neural Recording Standard Compliance
