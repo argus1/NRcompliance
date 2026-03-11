@@ -1,1493 +1,1803 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Neural Recording Compliance Tool — IEEE P2794 | ISO 22077-2022</title>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --bg: #0a0d12;
-    --bg2: #0f1318;
-    --bg3: #151a22;
-    --border: #1e2633;
-    --border-bright: #2a3648;
-    --teal: #00d4b4;
-    --teal-dim: #00a88f;
-    --teal-glow: rgba(0,212,180,0.08);
-    --amber: #f0a832;
-    --red: #f05a5a;
-    --green: #5af07a;
-    --text: #c8d4e0;
-    --text-dim: #6a7d92;
-    --text-bright: #e8f0fa;
-    --mono: 'JetBrains Mono', monospace;
-    --sans: 'DM Sans', sans-serif;
-  }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Neural Recording Compliance Tool — IEEE P2794 | ISO 22077-2022</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=DM+Sans:wght@300;400;500;600&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0d12;
+      --bg2: #0f1318;
+      --bg3: #151a22;
+      --border: #1e2633;
+      --border-bright: #2a3648;
+      --teal: #00d4b4;
+      --teal-dim: #00a88f;
+      --teal-glow: rgba(0, 212, 180, 0.08);
+      --amber: #f0a832;
+      --red: #f05a5a;
+      --green: #5af07a;
+      --text: #c8d4e0;
+      --text-dim: #6a7d92;
+      --text-bright: #e8f0fa;
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+    }
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--sans);
-    min-height: 100vh;
-    overflow-x: hidden;
-  }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
 
-  /* Scanline texture */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
-    pointer-events: none;
-    z-index: 1000;
-  }
+    /* Scanline texture */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 0, 0, 0.03) 2px, rgba(0, 0, 0, 0.03) 4px);
+      pointer-events: none;
+      z-index: 1000;
+    }
 
-  /* Header */
-  .header {
-    background: var(--bg2);
-    border-bottom: 1px solid var(--border);
-    padding: 0 2rem;
-    position: sticky;
-    top: 0;
-    z-index: 100;
-  }
-  .header-inner {
-    max-width: 1200px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 64px;
-    gap: 2rem;
-  }
-  .logo {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-  .logo-mark {
-    width: 32px;
-    height: 32px;
-    border: 1.5px solid var(--teal);
-    border-radius: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--teal);
-    letter-spacing: -0.5px;
-    box-shadow: 0 0 12px rgba(0,212,180,0.2);
-  }
-  .logo-text {
-    font-family: var(--mono);
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-bright);
-    letter-spacing: 0.02em;
-  }
-  .logo-sub {
-    font-size: 10px;
-    color: var(--text-dim);
-    letter-spacing: 0.1em;
-  }
+    /* Header */
+    .header {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
 
-  .header-right {
-    display: flex;
-    align-items: center;
-    gap: 1.5rem;
-  }
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 2rem;
+    }
 
-  /* Global progress */
-  .global-progress {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--text-dim);
-  }
-  .progress-bar-wrap {
-    width: 160px;
-    height: 4px;
-    background: var(--border);
-    border-radius: 2px;
-    overflow: hidden;
-  }
-  .progress-bar-fill {
-    height: 100%;
-    background: linear-gradient(90deg, var(--teal-dim), var(--teal));
-    border-radius: 2px;
-    transition: width 0.4s ease;
-    box-shadow: 0 0 8px rgba(0,212,180,0.4);
-  }
-  .progress-pct {
-    color: var(--teal);
-    font-weight: 700;
-    min-width: 36px;
-    text-align: right;
-  }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
 
-  .btn {
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 500;
-    padding: 0.45rem 1rem;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: all 0.15s;
-    border: none;
-    letter-spacing: 0.04em;
-  }
-  .btn-teal {
-    background: var(--teal);
-    color: #000;
-  }
-  .btn-teal:hover { background: #00f0cc; box-shadow: 0 0 16px rgba(0,212,180,0.3); }
-  .btn-ghost {
-    background: transparent;
-    color: var(--text-dim);
-    border: 1px solid var(--border-bright);
-  }
-  .btn-ghost:hover { color: var(--text-bright); border-color: var(--teal-dim); }
+    .logo-mark {
+      width: 32px;
+      height: 32px;
+      border: 1.5px solid var(--teal);
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--teal);
+      letter-spacing: -0.5px;
+      box-shadow: 0 0 12px rgba(0, 212, 180, 0.2);
+    }
 
-  /* Layout */
-  .layout {
-    max-width: 1200px;
-    margin: 0 auto;
-    display: grid;
-    grid-template-columns: 220px 1fr;
-    gap: 0;
-    min-height: calc(100vh - 64px);
-  }
+    .logo-text {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-bright);
+      letter-spacing: 0.02em;
+    }
 
-  /* Sidebar */
-  .sidebar {
-    background: var(--bg2);
-    border-right: 1px solid var(--border);
-    padding: 1.5rem 0;
-    position: sticky;
-    top: 64px;
-    height: calc(100vh - 64px);
-    overflow-y: auto;
-  }
-  .sidebar::-webkit-scrollbar { width: 4px; }
-  .sidebar::-webkit-scrollbar-track { background: transparent; }
-  .sidebar::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+    .logo-sub {
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+    }
 
-  .sidebar-label {
-    font-family: var(--mono);
-    font-size: 9px;
-    letter-spacing: 0.15em;
-    color: var(--text-dim);
-    text-transform: uppercase;
-    padding: 0 1.25rem 0.75rem;
-  }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
 
-  .nav-item {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.65rem 1.25rem;
-    cursor: pointer;
-    transition: all 0.15s;
-    border-left: 2px solid transparent;
-    text-decoration: none;
-  }
-  .nav-item:hover { background: var(--teal-glow); }
-  .nav-item.active {
-    background: var(--teal-glow);
-    border-left-color: var(--teal);
-  }
-  .nav-item-icon {
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--text-dim);
-    min-width: 24px;
-  }
-  .nav-item.active .nav-item-icon { color: var(--teal); }
-  .nav-item-text {
-    font-size: 12px;
-    color: var(--text);
-    font-weight: 400;
-    line-height: 1.3;
-  }
-  .nav-item.active .nav-item-text { color: var(--text-bright); }
-  .nav-badge {
-    margin-left: auto;
-    font-family: var(--mono);
-    font-size: 9px;
-    padding: 2px 5px;
-    border-radius: 3px;
-    background: var(--bg3);
-    color: var(--text-dim);
-  }
-  .nav-badge.done { background: rgba(90,240,122,0.1); color: var(--green); }
-  .nav-badge.partial { background: rgba(240,168,50,0.1); color: var(--amber); }
+    /* Global progress */
+    .global-progress {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
 
-  /* Main content */
-  .main {
-    padding: 2rem;
-    overflow-y: auto;
-  }
+    .progress-bar-wrap {
+      width: 160px;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
 
-  /* Section */
-  .section { display: none; }
-  .section.active { display: block; }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--teal-dim), var(--teal));
+      border-radius: 2px;
+      transition: width 0.4s ease;
+      box-shadow: 0 0 8px rgba(0, 212, 180, 0.4);
+    }
 
-  .section-header {
-    margin-bottom: 2rem;
-    padding-bottom: 1.25rem;
-    border-bottom: 1px solid var(--border);
-  }
-  .section-tag {
-    font-family: var(--mono);
-    font-size: 9px;
-    letter-spacing: 0.15em;
-    color: var(--teal);
-    text-transform: uppercase;
-    margin-bottom: 0.4rem;
-  }
-  .section-title {
-    font-size: 22px;
-    font-weight: 600;
-    color: var(--text-bright);
-    letter-spacing: -0.02em;
-    margin-bottom: 0.4rem;
-  }
-  .section-desc {
-    font-size: 13px;
-    color: var(--text-dim);
-    line-height: 1.6;
-    max-width: 680px;
-  }
-  .section-progress {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-top: 1rem;
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--text-dim);
-  }
-  .section-bar-wrap {
-    flex: 1;
-    max-width: 300px;
-    height: 3px;
-    background: var(--border);
-    border-radius: 2px;
-    overflow: hidden;
-  }
-  .section-bar-fill {
-    height: 100%;
-    background: var(--teal);
-    border-radius: 2px;
-    transition: width 0.4s;
-  }
+    .progress-pct {
+      color: var(--teal);
+      font-weight: 700;
+      min-width: 36px;
+      text-align: right;
+    }
 
-  /* Category */
-  .category {
-    margin-bottom: 2rem;
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    overflow: hidden;
-  }
-  .category-header {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 1rem 1.25rem;
-    background: var(--bg3);
-    border-bottom: 1px solid var(--border);
-    cursor: pointer;
-    user-select: none;
-  }
-  .category-header:hover { background: rgba(30,38,51,0.8); }
-  .category-num {
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--teal);
-    background: var(--teal-glow);
-    border: 1px solid rgba(0,212,180,0.2);
-    padding: 2px 6px;
-    border-radius: 3px;
-  }
-  .category-name {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-bright);
-    flex: 1;
-  }
-  .category-stats {
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--text-dim);
-  }
-  .category-toggle {
-    font-size: 10px;
-    color: var(--text-dim);
-    transition: transform 0.2s;
-  }
-  .category.collapsed .category-toggle { transform: rotate(-90deg); }
-  .category-body { padding: 0.5rem 0; }
-  .category.collapsed .category-body { display: none; }
+    .btn {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 0.45rem 1rem;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+      border: none;
+      letter-spacing: 0.04em;
+    }
 
-  /* Check items */
-  .check-item {
-    display: grid;
-    grid-template-columns: 44px 1fr auto;
-    align-items: start;
-    padding: 0.75rem 1.25rem;
-    gap: 0.75rem;
-    border-bottom: 1px solid rgba(30,38,51,0.6);
-    transition: background 0.1s;
-  }
-  .check-item:last-child { border-bottom: none; }
-  .check-item:hover { background: var(--teal-glow); }
+    .btn-teal {
+      background: var(--teal);
+      color: #000;
+    }
 
-  .check-box {
-    width: 20px;
-    height: 20px;
-    border: 1.5px solid var(--border-bright);
-    border-radius: 4px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.15s;
-    flex-shrink: 0;
-    margin-top: 1px;
-  }
-  .check-box:hover { border-color: var(--teal-dim); background: var(--teal-glow); }
-  .check-box.checked {
-    background: var(--teal);
-    border-color: var(--teal);
-    box-shadow: 0 0 8px rgba(0,212,180,0.3);
-  }
-  .check-box.checked::after {
-    content: '✓';
-    font-size: 11px;
-    color: #000;
-    font-weight: 700;
-  }
-  .check-box.na {
-    background: rgba(106,125,146,0.2);
-    border-color: var(--text-dim);
-  }
-  .check-box.na::after {
-    content: '—';
-    font-size: 11px;
-    color: var(--text-dim);
-    font-weight: 500;
-  }
+    .btn-teal:hover {
+      background: #00f0cc;
+      box-shadow: 0 0 16px rgba(0, 212, 180, 0.3);
+    }
 
-  .check-content { min-width: 0; }
-  .check-label {
-    font-size: 13px;
-    color: var(--text);
-    line-height: 1.5;
-    margin-bottom: 0.2rem;
-  }
-  .check-item.checked .check-label { color: var(--text-dim); }
-  .check-meta {
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--text-dim);
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-  }
-  .tag {
-    padding: 1px 6px;
-    border-radius: 3px;
-    font-size: 9px;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    font-weight: 500;
-  }
-  .tag-req { background: rgba(240,90,90,0.15); color: var(--red); border: 1px solid rgba(240,90,90,0.25); }
-  .tag-rec { background: rgba(240,168,50,0.12); color: var(--amber); border: 1px solid rgba(240,168,50,0.2); }
-  .tag-opt { background: rgba(106,125,146,0.15); color: var(--text-dim); border: 1px solid var(--border); }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-dim);
+      border: 1px solid var(--border-bright);
+    }
 
-  .check-actions { display: flex; gap: 0.4rem; flex-shrink: 0; padding-top: 1px; }
-  .action-btn {
-    font-family: var(--mono);
-    font-size: 9px;
-    padding: 2px 6px;
-    border-radius: 3px;
-    cursor: pointer;
-    border: 1px solid var(--border);
-    background: transparent;
-    color: var(--text-dim);
-    transition: all 0.12s;
-    letter-spacing: 0.04em;
-  }
-  .action-btn:hover { border-color: var(--teal-dim); color: var(--teal); }
+    .btn-ghost:hover {
+      color: var(--text-bright);
+      border-color: var(--teal-dim);
+    }
 
-  /* Notes area */
-  .note-area {
-    display: none;
-    padding: 0.5rem 0 0.75rem 44px;
-    padding-right: 1.25rem;
-  }
-  .note-area.open { display: block; }
-  .note-input {
-    width: 100%;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 0.5rem 0.75rem;
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--text);
-    resize: vertical;
-    min-height: 56px;
-    transition: border-color 0.15s;
-  }
-  .note-input:focus { outline: none; border-color: var(--teal-dim); }
-  .note-input::placeholder { color: var(--text-dim); }
+    /* Layout */
+    .layout {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 0;
+      min-height: calc(100vh - 64px);
+    }
 
-  /* Overview section */
-  .overview-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1rem;
-    margin-bottom: 2rem;
-  }
-  .stat-card {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 1.25rem;
-  }
-  .stat-value {
-    font-family: var(--mono);
-    font-size: 32px;
-    font-weight: 700;
-    line-height: 1;
-    margin-bottom: 0.35rem;
-  }
-  .stat-value.teal { color: var(--teal); }
-  .stat-value.amber { color: var(--amber); }
-  .stat-value.red { color: var(--red); }
-  .stat-value.dim { color: var(--text-dim); }
-  .stat-label {
-    font-size: 12px;
-    color: var(--text-dim);
-  }
+    /* Sidebar */
+    .sidebar {
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      padding: 1.5rem 0;
+      position: sticky;
+      top: 64px;
+      height: calc(100vh - 64px);
+      overflow-y: auto;
+    }
 
-  .compliance-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
-    font-family: var(--mono);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    margin-bottom: 2rem;
-  }
-  .compliance-badge.poor { background: rgba(240,90,90,0.1); color: var(--red); border: 1px solid rgba(240,90,90,0.3); }
-  .compliance-badge.fair { background: rgba(240,168,50,0.1); color: var(--amber); border: 1px solid rgba(240,168,50,0.3); }
-  .compliance-badge.good { background: rgba(0,212,180,0.08); color: var(--teal); border: 1px solid rgba(0,212,180,0.3); }
-  .compliance-badge.excellent { background: rgba(90,240,122,0.08); color: var(--green); border: 1px solid rgba(90,240,122,0.3); }
+    .sidebar::-webkit-scrollbar {
+      width: 4px;
+    }
 
-  .section-summary-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-  }
-  .section-card {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 1.25rem;
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-  .section-card:hover { border-color: var(--teal-dim); background: var(--teal-glow); }
-  .section-card-header {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-  }
-  .section-card-icon {
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--teal);
-    background: var(--teal-glow);
-    border: 1px solid rgba(0,212,180,0.2);
-    padding: 3px 8px;
-    border-radius: 4px;
-  }
-  .section-card-name {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text-bright);
-  }
-  .section-card-bar {
-    height: 4px;
-    background: var(--border);
-    border-radius: 2px;
-    overflow: hidden;
-    margin-bottom: 0.5rem;
-  }
-  .section-card-fill {
-    height: 100%;
-    background: linear-gradient(90deg, var(--teal-dim), var(--teal));
-    border-radius: 2px;
-    box-shadow: 0 0 6px rgba(0,212,180,0.3);
-  }
-  .section-card-stats {
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--text-dim);
-    display: flex;
-    justify-content: space-between;
-  }
+    .sidebar::-webkit-scrollbar-track {
+      background: transparent;
+    }
 
-  /* Export section */
-  .report-box {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 1.5rem;
-    margin-bottom: 1.5rem;
-  }
-  .report-box h3 {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text-bright);
-    margin-bottom: 0.75rem;
-  }
-  .report-content {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 1rem;
-    white-space: pre-wrap;
-    line-height: 1.7;
-    max-height: 400px;
-    overflow-y: auto;
-  }
-  .report-content::-webkit-scrollbar { width: 4px; }
-  .report-content::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+    .sidebar::-webkit-scrollbar-thumb {
+      background: var(--border-bright);
+      border-radius: 2px;
+    }
 
-  .missing-list { list-style: none; }
-  .missing-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding: 0.6rem 0;
-    border-bottom: 1px solid var(--border);
-    font-size: 12px;
-  }
-  .missing-item:last-child { border-bottom: none; }
-  .missing-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    margin-top: 5px;
-    flex-shrink: 0;
-  }
-  .dot-req { background: var(--red); }
-  .dot-rec { background: var(--amber); }
+    .sidebar-label {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      padding: 0 1.25rem 0.75rem;
+    }
 
-  /* Footer strip */
-  .footer-strip {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 28px;
-    background: var(--bg2);
-    border-top: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    padding: 0 2rem;
-    font-family: var(--mono);
-    font-size: 9px;
-    color: var(--text-dim);
-    letter-spacing: 0.08em;
-    z-index: 50;
-    gap: 2rem;
-  }
-  .footer-strip span { opacity: 0.6; }
-  .footer-teal { color: var(--teal); opacity: 1 !important; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.65rem 1.25rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      border-left: 2px solid transparent;
+      text-decoration: none;
+    }
 
-  @media (max-width: 900px) {
-    .layout { grid-template-columns: 1fr; }
-    .sidebar { display: none; }
-    .overview-grid { grid-template-columns: 1fr 1fr; }
-    .section-summary-grid { grid-template-columns: 1fr; }
-  }
+    .nav-item:hover {
+      background: var(--teal-glow);
+    }
 
-  /* ------------------------------------------------------------------ */
-  /* Session info bar                                                     */
-  /* ------------------------------------------------------------------ */
-  .session-bar {
-    background: var(--bg3);
-    border-bottom: 1px solid var(--border);
-    padding: 0.6rem 2rem;
-    display: flex;
-    align-items: center;
-    gap: 1.5rem;
-    flex-wrap: wrap;
-  }
-  .session-bar-label {
-    font-family: var(--mono);
-    font-size: 9px;
-    letter-spacing: 0.15em;
-    color: var(--teal);
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-  .session-fields {
-    display: flex;
-    gap: 1rem;
-    flex: 1;
-    flex-wrap: wrap;
-  }
-  .session-field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-  }
-  .session-field label {
-    font-family: var(--mono);
-    font-size: 9px;
-    letter-spacing: 0.1em;
-    color: var(--text-dim);
-    text-transform: uppercase;
-  }
-  .session-field input {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 0.3rem 0.65rem;
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--text-bright);
-    width: 148px;
-    transition: border-color 0.15s;
-  }
-  .session-field input:focus { outline: none; border-color: var(--teal-dim); }
-  .session-field input::placeholder { color: var(--text-dim); }
+    .nav-item.active {
+      background: var(--teal-glow);
+      border-left-color: var(--teal);
+    }
 
-  /* ------------------------------------------------------------------ */
-  /* LLM / AI assistant panel                                            */
-  /* ------------------------------------------------------------------ */
-  .llm-panel {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 1.5rem;
-    margin-bottom: 1.5rem;
-  }
-  .llm-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-family: var(--mono);
-    font-size: 9px;
-    letter-spacing: 0.1em;
-    padding: 2px 8px;
-    border-radius: 3px;
-    background: rgba(240,168,50,0.12);
-    color: var(--amber);
-    border: 1px solid rgba(240,168,50,0.2);
-    margin-bottom: 1rem;
-  }
-  .llm-textarea {
-    width: 100%;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 0.75rem 1rem;
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--text);
-    resize: vertical;
-    min-height: 140px;
-    line-height: 1.7;
-    transition: border-color 0.15s;
-  }
-  .llm-textarea:focus { outline: none; border-color: var(--teal-dim); }
-  .llm-textarea::placeholder { color: var(--text-dim); opacity: 0.7; }
-  .llm-response {
-    margin-top: 0;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 0.75rem 1rem;
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--text-dim);
-    min-height: 80px;
-    line-height: 1.7;
-    font-style: italic;
-  }
-</style>
+    .nav-item-icon {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      min-width: 24px;
+    }
+
+    .nav-item.active .nav-item-icon {
+      color: var(--teal);
+    }
+
+    .nav-item-text {
+      font-size: 12px;
+      color: var(--text);
+      font-weight: 400;
+      line-height: 1.3;
+    }
+
+    .nav-item.active .nav-item-text {
+      color: var(--text-bright);
+    }
+
+    .nav-badge {
+      margin-left: auto;
+      font-family: var(--mono);
+      font-size: 9px;
+      padding: 2px 5px;
+      border-radius: 3px;
+      background: var(--bg3);
+      color: var(--text-dim);
+    }
+
+    .nav-badge.done {
+      background: rgba(90, 240, 122, 0.1);
+      color: var(--green);
+    }
+
+    .nav-badge.partial {
+      background: rgba(240, 168, 50, 0.1);
+      color: var(--amber);
+    }
+
+    /* Main content */
+    .main {
+      padding: 2rem;
+      overflow-y: auto;
+    }
+
+    /* Section */
+    .section {
+      display: none;
+    }
+
+    .section.active {
+      display: block;
+    }
+
+    .section-header {
+      margin-bottom: 2rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-tag {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      color: var(--teal);
+      text-transform: uppercase;
+      margin-bottom: 0.4rem;
+    }
+
+    .section-title {
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--text-bright);
+      letter-spacing: -0.02em;
+      margin-bottom: 0.4rem;
+    }
+
+    .section-desc {
+      font-size: 13px;
+      color: var(--text-dim);
+      line-height: 1.6;
+      max-width: 680px;
+    }
+
+    .section-progress {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 1rem;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .section-bar-wrap {
+      flex: 1;
+      max-width: 300px;
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .section-bar-fill {
+      height: 100%;
+      background: var(--teal);
+      border-radius: 2px;
+      transition: width 0.4s;
+    }
+
+    /* Category */
+    .category {
+      margin-bottom: 2rem;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .category-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 1rem 1.25rem;
+      background: var(--bg3);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .category-header:hover {
+      background: rgba(30, 38, 51, 0.8);
+    }
+
+    .category-num {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--teal);
+      background: var(--teal-glow);
+      border: 1px solid rgba(0, 212, 180, 0.2);
+      padding: 2px 6px;
+      border-radius: 3px;
+    }
+
+    .category-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-bright);
+      flex: 1;
+    }
+
+    .category-stats {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    .category-toggle {
+      font-size: 10px;
+      color: var(--text-dim);
+      transition: transform 0.2s;
+    }
+
+    .category.collapsed .category-toggle {
+      transform: rotate(-90deg);
+    }
+
+    .category-body {
+      padding: 0.5rem 0;
+    }
+
+    .category.collapsed .category-body {
+      display: none;
+    }
+
+    /* Check items */
+    .check-item {
+      display: grid;
+      grid-template-columns: 44px 1fr auto;
+      align-items: start;
+      padding: 0.75rem 1.25rem;
+      gap: 0.75rem;
+      border-bottom: 1px solid rgba(30, 38, 51, 0.6);
+      transition: background 0.1s;
+    }
+
+    .check-item:last-child {
+      border-bottom: none;
+    }
+
+    .check-item:hover {
+      background: var(--teal-glow);
+    }
+
+    .check-box {
+      width: 20px;
+      height: 20px;
+      border: 1.5px solid var(--border-bright);
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .check-box:hover {
+      border-color: var(--teal-dim);
+      background: var(--teal-glow);
+    }
+
+    .check-box.checked {
+      background: var(--teal);
+      border-color: var(--teal);
+      box-shadow: 0 0 8px rgba(0, 212, 180, 0.3);
+    }
+
+    .check-box.checked::after {
+      content: '✓';
+      font-size: 11px;
+      color: #000;
+      font-weight: 700;
+    }
+
+    .check-box.na {
+      background: rgba(106, 125, 146, 0.2);
+      border-color: var(--text-dim);
+    }
+
+    .check-box.na::after {
+      content: '—';
+      font-size: 11px;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+
+    .check-content {
+      min-width: 0;
+    }
+
+    .check-label {
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.5;
+      margin-bottom: 0.2rem;
+    }
+
+    .check-item.checked .check-label {
+      color: var(--text-dim);
+    }
+
+    .check-meta {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 9px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      font-weight: 500;
+    }
+
+    .tag-req {
+      background: rgba(240, 90, 90, 0.15);
+      color: var(--red);
+      border: 1px solid rgba(240, 90, 90, 0.25);
+    }
+
+    .tag-rec {
+      background: rgba(240, 168, 50, 0.12);
+      color: var(--amber);
+      border: 1px solid rgba(240, 168, 50, 0.2);
+    }
+
+    .tag-opt {
+      background: rgba(106, 125, 146, 0.15);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+
+    .check-actions {
+      display: flex;
+      gap: 0.4rem;
+      flex-shrink: 0;
+      padding-top: 1px;
+    }
+
+    .action-btn {
+      font-family: var(--mono);
+      font-size: 9px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-dim);
+      transition: all 0.12s;
+      letter-spacing: 0.04em;
+    }
+
+    .action-btn:hover {
+      border-color: var(--teal-dim);
+      color: var(--teal);
+    }
+
+    /* Notes area */
+    .note-area {
+      display: none;
+      padding: 0.5rem 0 0.75rem 44px;
+      padding-right: 1.25rem;
+    }
+
+    .note-area.open {
+      display: block;
+    }
+
+    .note-input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.5rem 0.75rem;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text);
+      resize: vertical;
+      min-height: 56px;
+      transition: border-color 0.15s;
+    }
+
+    .note-input:focus {
+      outline: none;
+      border-color: var(--teal-dim);
+    }
+
+    .note-input::placeholder {
+      color: var(--text-dim);
+    }
+
+    /* Overview section */
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .stat-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+    }
+
+    .stat-value {
+      font-family: var(--mono);
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 0.35rem;
+    }
+
+    .stat-value.teal {
+      color: var(--teal);
+    }
+
+    .stat-value.amber {
+      color: var(--amber);
+    }
+
+    .stat-value.red {
+      color: var(--red);
+    }
+
+    .stat-value.dim {
+      color: var(--text-dim);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .compliance-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      margin-bottom: 2rem;
+    }
+
+    .compliance-badge.poor {
+      background: rgba(240, 90, 90, 0.1);
+      color: var(--red);
+      border: 1px solid rgba(240, 90, 90, 0.3);
+    }
+
+    .compliance-badge.fair {
+      background: rgba(240, 168, 50, 0.1);
+      color: var(--amber);
+      border: 1px solid rgba(240, 168, 50, 0.3);
+    }
+
+    .compliance-badge.good {
+      background: rgba(0, 212, 180, 0.08);
+      color: var(--teal);
+      border: 1px solid rgba(0, 212, 180, 0.3);
+    }
+
+    .compliance-badge.excellent {
+      background: rgba(90, 240, 122, 0.08);
+      color: var(--green);
+      border: 1px solid rgba(90, 240, 122, 0.3);
+    }
+
+    .section-summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .section-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .section-card:hover {
+      border-color: var(--teal-dim);
+      background: var(--teal-glow);
+    }
+
+    .section-card-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .section-card-icon {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--teal);
+      background: var(--teal-glow);
+      border: 1px solid rgba(0, 212, 180, 0.2);
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+
+    .section-card-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-bright);
+    }
+
+    .section-card-bar {
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 0.5rem;
+    }
+
+    .section-card-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--teal-dim), var(--teal));
+      border-radius: 2px;
+      box-shadow: 0 0 6px rgba(0, 212, 180, 0.3);
+    }
+
+    .section-card-stats {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Export section */
+    .report-box {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .report-box h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-bright);
+      margin-bottom: 0.75rem;
+    }
+
+    .report-content {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1rem;
+      white-space: pre-wrap;
+      line-height: 1.7;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .report-content::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .report-content::-webkit-scrollbar-thumb {
+      background: var(--border-bright);
+      border-radius: 2px;
+    }
+
+    .missing-list {
+      list-style: none;
+    }
+
+    .missing-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .missing-item:last-child {
+      border-bottom: none;
+    }
+
+    .missing-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      margin-top: 5px;
+      flex-shrink: 0;
+    }
+
+    .dot-req {
+      background: var(--red);
+    }
+
+    .dot-rec {
+      background: var(--amber);
+    }
+
+    /* Footer strip */
+    .footer-strip {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 28px;
+      background: var(--bg2);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 2rem;
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--text-dim);
+      letter-spacing: 0.08em;
+      z-index: 50;
+      gap: 2rem;
+    }
+
+    .footer-strip span {
+      opacity: 0.6;
+    }
+
+    .footer-teal {
+      color: var(--teal);
+      opacity: 1 !important;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        display: none;
+      }
+
+      .overview-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .section-summary-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Session info bar                                                     */
+    /* ------------------------------------------------------------------ */
+    .session-bar {
+      background: var(--bg3);
+      border-bottom: 1px solid var(--border);
+      padding: 0.6rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    .session-bar-label {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      color: var(--teal);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .session-fields {
+      display: flex;
+      gap: 1rem;
+      flex: 1;
+      flex-wrap: wrap;
+    }
+
+    .session-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .session-field label {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .session-field input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.3rem 0.65rem;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-bright);
+      width: 148px;
+      transition: border-color 0.15s;
+    }
+
+    .session-field input:focus {
+      outline: none;
+      border-color: var(--teal-dim);
+    }
+
+    .session-field input::placeholder {
+      color: var(--text-dim);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* LLM / AI assistant panel                                            */
+    /* ------------------------------------------------------------------ */
+    .llm-panel {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .llm-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      padding: 2px 8px;
+      border-radius: 3px;
+      background: rgba(240, 168, 50, 0.12);
+      color: var(--amber);
+      border: 1px solid rgba(240, 168, 50, 0.2);
+      margin-bottom: 1rem;
+    }
+
+    .llm-textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.75rem 1rem;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text);
+      resize: vertical;
+      min-height: 140px;
+      line-height: 1.7;
+      transition: border-color 0.15s;
+    }
+
+    .llm-textarea:focus {
+      outline: none;
+      border-color: var(--teal-dim);
+    }
+
+    .llm-textarea::placeholder {
+      color: var(--text-dim);
+      opacity: 0.7;
+    }
+
+    .llm-response {
+      margin-top: 0;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.75rem 1rem;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      min-height: 80px;
+      line-height: 1.7;
+      font-style: italic;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+
+    .llm-chat-msg {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.55rem 0.7rem;
+      margin-bottom: 0.6rem;
+      font-style: normal;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .llm-chat-user {
+      background: rgba(0, 212, 180, 0.07);
+      border-color: rgba(0, 212, 180, 0.2);
+      color: var(--text-bright);
+    }
+
+    .llm-chat-assistant {
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--text);
+    }
+
+    .llm-chat-meta {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-bottom: 0.25rem;
+    }
+  </style>
 </head>
+
 <body>
 
-<header class="header">
-  <div class="header-inner">
-    <div class="logo">
-      <div class="logo-mark">NI</div>
-      <div>
-        <div class="logo-text">Neural Recording Compliance Tool</div>
-        <div class="logo-sub">IEEE P2794 • ISO 22077-2022 • Neural Interfaces</div>
-      </div>
-    </div>
-    <div class="header-right">
-      <div class="global-progress">
-        <span>Overall</span>
-        <div class="progress-bar-wrap">
-          <div class="progress-bar-fill" id="global-bar" style="width:0%"></div>
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-mark">NI</div>
+        <div>
+          <div class="logo-text">Neural Recording Compliance Tool</div>
+          <div class="logo-sub">IEEE P2794 • ISO 22077-2022 • Neural Interfaces</div>
         </div>
-        <span class="progress-pct" id="global-pct">0%</span>
       </div>
-      <button class="btn btn-ghost" onclick="resetAll()">↺ Reset</button>
-      <button class="btn btn-teal" onclick="navTo('export')">Export Report</button>
+      <div class="header-right">
+        <div class="global-progress">
+          <span>Overall</span>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill" id="global-bar" style="width:0%"></div>
+          </div>
+          <span class="progress-pct" id="global-pct">0%</span>
+        </div>
+        <button class="btn btn-ghost" onclick="resetAll()">↺ Reset</button>
+        <button class="btn btn-teal" onclick="navTo('export')">Export Report</button>
+      </div>
     </div>
+  </header>
+
+  <!-- Session Info Bar — persists across all sections -->
+  <div class="session-bar">
+    <div class="session-bar-label">Session</div>
+    <div class="session-fields">
+      <div class="session-field">
+        <label for="session-user">User</label>
+        <input type="text" id="session-user" placeholder="researcher name" autocomplete="name" />
+      </div>
+      <div class="session-field">
+        <label for="session-project">Project</label>
+        <input type="text" id="session-project" placeholder="project ID" />
+      </div>
+      <div class="session-field">
+        <label for="session-experiment">Experiment</label>
+        <input type="text" id="session-experiment" placeholder="experiment name" />
+      </div>
+      <div class="session-field">
+        <label for="session-run">Run #</label>
+        <input type="text" id="session-run" placeholder="001" style="width:72px" />
+      </div>
+    </div>
+    <button class="btn btn-teal btn-submit" onclick="submitSession()">&#x2191; Submit Session</button>
   </div>
-</header>
 
-<!-- Session Info Bar — persists across all sections -->
-<div class="session-bar">
-  <div class="session-bar-label">Session</div>
-  <div class="session-fields">
-    <div class="session-field">
-      <label for="session-user">User</label>
-      <input type="text" id="session-user" placeholder="researcher name" autocomplete="name" />
-    </div>
-    <div class="session-field">
-      <label for="session-project">Project</label>
-      <input type="text" id="session-project" placeholder="project ID" />
-    </div>
-    <div class="session-field">
-      <label for="session-experiment">Experiment</label>
-      <input type="text" id="session-experiment" placeholder="experiment name" />
-    </div>
-    <div class="session-field">
-      <label for="session-run">Run #</label>
-      <input type="text" id="session-run" placeholder="001" style="width:72px" />
-    </div>
-  </div>
-  <button class="btn btn-teal btn-submit" onclick="submitSession()">&#x2191; Submit Session</button>
-</div>
+  <div class="layout">
+    <nav class="sidebar">
+      <div class="sidebar-label">Navigation</div>
+      <a class="nav-item active" onclick="navTo('overview')">
+        <span class="nav-item-icon">◈</span>
+        <span class="nav-item-text">Overview</span>
+      </a>
+      <a class="nav-item" onclick="navTo('s1')">
+        <span class="nav-item-icon">I.</span>
+        <span class="nav-item-text">Study Aims & Context</span>
+        <span class="nav-badge" id="badge-s1">—</span>
+      </a>
+      <a class="nav-item" onclick="navTo('s2')">
+        <span class="nav-item-icon">II.</span>
+        <span class="nav-item-text">Experimental Design</span>
+        <span class="nav-badge" id="badge-s2">—</span>
+      </a>
+      <a class="nav-item" onclick="navTo('s3')">
+        <span class="nav-item-icon">III.</span>
+        <span class="nav-item-text">Device Properties</span>
+        <span class="nav-badge" id="badge-s3">—</span>
+      </a>
+      <a class="nav-item" onclick="navTo('s4')">
+        <span class="nav-item-icon">IV.</span>
+        <span class="nav-item-text">Signal Processing</span>
+        <span class="nav-badge" id="badge-s4">—</span>
+      </a>
+      <a class="nav-item" onclick="navTo('s5')">
+        <span class="nav-item-icon">V.</span>
+        <span class="nav-item-text">Results & Discussion</span>
+        <span class="nav-badge" id="badge-s5">—</span>
+      </a>
+      <a class="nav-item" onclick="navTo('llm')">
+        <span class="nav-item-icon">⧆</span>
+        <span class="nav-item-text">AI Compliance Assistant</span>
+        <span class="nav-badge"
+          style="background:rgba(240,168,50,0.1);color:var(--amber);border:1px solid rgba(240,168,50,0.2)">β</span>
+      </a>
+      <a class="nav-item" onclick="navTo('export')">
+        <span class="nav-item-icon">↗</span>
+        <span class="nav-item-text">Export Report</span>
+      </a>
+    </nav>
 
-<div class="layout">
-  <nav class="sidebar">
-    <div class="sidebar-label">Navigation</div>
-    <a class="nav-item active" onclick="navTo('overview')">
-      <span class="nav-item-icon">◈</span>
-      <span class="nav-item-text">Overview</span>
-    </a>
-    <a class="nav-item" onclick="navTo('s1')">
-      <span class="nav-item-icon">I.</span>
-      <span class="nav-item-text">Study Aims & Context</span>
-      <span class="nav-badge" id="badge-s1">—</span>
-    </a>
-    <a class="nav-item" onclick="navTo('s2')">
-      <span class="nav-item-icon">II.</span>
-      <span class="nav-item-text">Experimental Design</span>
-      <span class="nav-badge" id="badge-s2">—</span>
-    </a>
-    <a class="nav-item" onclick="navTo('s3')">
-      <span class="nav-item-icon">III.</span>
-      <span class="nav-item-text">Device Properties</span>
-      <span class="nav-badge" id="badge-s3">—</span>
-    </a>
-    <a class="nav-item" onclick="navTo('s4')">
-      <span class="nav-item-icon">IV.</span>
-      <span class="nav-item-text">Signal Processing</span>
-      <span class="nav-badge" id="badge-s4">—</span>
-    </a>
-    <a class="nav-item" onclick="navTo('s5')">
-      <span class="nav-item-icon">V.</span>
-      <span class="nav-item-text">Results & Discussion</span>
-      <span class="nav-badge" id="badge-s5">—</span>
-    </a>
-    <a class="nav-item" onclick="navTo('llm')">
-      <span class="nav-item-icon">⧆</span>
-      <span class="nav-item-text">AI Compliance Assistant</span>
-      <span class="nav-badge" style="background:rgba(240,168,50,0.1);color:var(--amber);border:1px solid rgba(240,168,50,0.2)">β</span>
-    </a>
-    <a class="nav-item" onclick="navTo('export')">
-      <span class="nav-item-icon">↗</span>
-      <span class="nav-item-text">Export Report</span>
-    </a>
-  </nav>
+    <main class="main" id="main-content">
 
-  <main class="main" id="main-content">
+      <!-- OVERVIEW -->
+      <div class="section active" id="section-overview">
+        <div class="section-header">
+          <div class="section-tag">Dashboard</div>
+          <div class="section-title">Neural Recording Compliance Overview</div>
+          <div class="section-desc">Reporting Standard for in-vivo Neural Interface Research (IEEE P2794) and Medical
+            Waveform Format Standard (ISO 22077-2022). Track your study's compliance with minimum reporting requirements
+            for implantable neural interfaces and interoperable neural waveform data.</div>
+        </div>
 
-    <!-- OVERVIEW -->
-    <div class="section active" id="section-overview">
-      <div class="section-header">
-        <div class="section-tag">Dashboard</div>
-        <div class="section-title">Neural Recording Compliance Overview</div>
-        <div class="section-desc">Reporting Standard for in-vivo Neural Interface Research (IEEE P2794) and Medical Waveform Format Standard (ISO 22077-2022). Track your study's compliance with minimum reporting requirements for implantable neural interfaces and interoperable neural waveform data.</div>
+        <div class="overview-grid">
+          <div class="stat-card">
+            <div class="stat-value teal" id="ov-checked">0</div>
+            <div class="stat-label">Items checked</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value amber" id="ov-remaining">0</div>
+            <div class="stat-label">Required items pending</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value dim" id="ov-na">0</div>
+            <div class="stat-label">Marked N/A</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value teal" id="ov-pct">0%</div>
+            <div class="stat-label">Overall compliance</div>
+          </div>
+        </div>
+
+        <div id="compliance-badge" class="compliance-badge poor">● COMPLIANCE: NOT STARTED</div>
+
+        <div class="section-summary-grid" id="section-cards"></div>
       </div>
 
-      <div class="overview-grid">
-        <div class="stat-card">
-          <div class="stat-value teal" id="ov-checked">0</div>
-          <div class="stat-label">Items checked</div>
+      <!-- SECTION 1: Study Aims & Context -->
+      <div class="section" id="section-s1">
+        <div class="section-header">
+          <div class="section-tag">Table I — IEEE P2794</div>
+          <div class="section-title">Study Aims & Context</div>
+          <div class="section-desc">Background, rationale, NI system type, neuroanatomical targets, and developmental
+            stage. These establish the frame for interpreting all subsequent NI data.</div>
+          <div class="section-progress">
+            <span id="prog-s1-text">0 / 0</span>
+            <div class="section-bar-wrap">
+              <div class="section-bar-fill" id="prog-s1-bar" style="width:0%"></div>
+            </div>
+          </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-value amber" id="ov-remaining">0</div>
-          <div class="stat-label">Required items pending</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-value dim" id="ov-na">0</div>
-          <div class="stat-label">Marked N/A</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-value teal" id="ov-pct">0%</div>
-          <div class="stat-label">Overall compliance</div>
-        </div>
-      </div>
 
-      <div id="compliance-badge" class="compliance-badge poor">● COMPLIANCE: NOT STARTED</div>
-
-      <div class="section-summary-grid" id="section-cards"></div>
-    </div>
-
-    <!-- SECTION 1: Study Aims & Context -->
-    <div class="section" id="section-s1">
-      <div class="section-header">
-        <div class="section-tag">Table I — IEEE P2794</div>
-        <div class="section-title">Study Aims & Context</div>
-        <div class="section-desc">Background, rationale, NI system type, neuroanatomical targets, and developmental stage. These establish the frame for interpreting all subsequent NI data.</div>
-        <div class="section-progress">
-          <span id="prog-s1-text">0 / 0</span>
-          <div class="section-bar-wrap"><div class="section-bar-fill" id="prog-s1-bar" style="width:0%"></div></div>
+        <div class="category" id="cat-s1-1">
+          <div class="category-header" onclick="toggleCat('s1-1')">
+            <span class="category-num">A</span>
+            <span class="category-name">Publication Metadata</span>
+            <span class="category-stats" id="stats-s1-1">0/3</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s1-1"></div>
         </div>
-      </div>
 
-      <div class="category" id="cat-s1-1">
-        <div class="category-header" onclick="toggleCat('s1-1')">
-          <span class="category-num">A</span>
-          <span class="category-name">Publication Metadata</span>
-          <span class="category-stats" id="stats-s1-1">0/3</span>
-          <span class="category-toggle">▾</span>
+        <div class="category" id="cat-s1-2">
+          <div class="category-header" onclick="toggleCat('s1-2')">
+            <span class="category-num">B</span>
+            <span class="category-name">Scientific Context & Rationale</span>
+            <span class="category-stats" id="stats-s1-2">0/5</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s1-2"></div>
         </div>
-        <div class="category-body" id="body-s1-1"></div>
-      </div>
 
-      <div class="category" id="cat-s1-2">
-        <div class="category-header" onclick="toggleCat('s1-2')">
-          <span class="category-num">B</span>
-          <span class="category-name">Scientific Context & Rationale</span>
-          <span class="category-stats" id="stats-s1-2">0/5</span>
-          <span class="category-toggle">▾</span>
-        </div>
-        <div class="category-body" id="body-s1-2"></div>
-      </div>
-
-      <div class="category" id="cat-s1-3">
-        <div class="category-header" onclick="toggleCat('s1-3')">
-          <span class="category-num">C</span>
-          <span class="category-name">NI System Classification</span>
-          <span class="category-stats" id="stats-s1-3">0/5</span>
-          <span class="category-toggle">▾</span>
-        </div>
-        <div class="category-body" id="body-s1-3"></div>
-      </div>
-    </div>
-
-    <!-- SECTION 2: Experimental Design -->
-    <div class="section" id="section-s2">
-      <div class="section-header">
-        <div class="section-tag">Table II — IEEE P2794</div>
-        <div class="section-title">Experimental Design & Outcome Measures</div>
-        <div class="section-desc">Study design taxonomy, subject characterization, intervention protocols, and statistical analysis reporting per EQUATOR guidelines.</div>
-        <div class="section-progress">
-          <span id="prog-s2-text">0 / 0</span>
-          <div class="section-bar-wrap"><div class="section-bar-fill" id="prog-s2-bar" style="width:0%"></div></div>
+        <div class="category" id="cat-s1-3">
+          <div class="category-header" onclick="toggleCat('s1-3')">
+            <span class="category-num">C</span>
+            <span class="category-name">NI System Classification</span>
+            <span class="category-stats" id="stats-s1-3">0/5</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s1-3"></div>
         </div>
       </div>
 
-      <div class="category" id="cat-s2-1">
-        <div class="category-header" onclick="toggleCat('s2-1')">
-          <span class="category-num">A</span>
-          <span class="category-name">Study Design & Ethics</span>
-          <span class="category-stats" id="stats-s2-1">0/6</span>
-          <span class="category-toggle">▾</span>
+      <!-- SECTION 2: Experimental Design -->
+      <div class="section" id="section-s2">
+        <div class="section-header">
+          <div class="section-tag">Table II — IEEE P2794</div>
+          <div class="section-title">Experimental Design & Outcome Measures</div>
+          <div class="section-desc">Study design taxonomy, subject characterization, intervention protocols, and
+            statistical analysis reporting per EQUATOR guidelines.</div>
+          <div class="section-progress">
+            <span id="prog-s2-text">0 / 0</span>
+            <div class="section-bar-wrap">
+              <div class="section-bar-fill" id="prog-s2-bar" style="width:0%"></div>
+            </div>
+          </div>
         </div>
-        <div class="category-body" id="body-s2-1"></div>
-      </div>
 
-      <div class="category" id="cat-s2-2">
-        <div class="category-header" onclick="toggleCat('s2-2')">
-          <span class="category-num">B</span>
-          <span class="category-name">Subject Characterization</span>
-          <span class="category-stats" id="stats-s2-2">0/7</span>
-          <span class="category-toggle">▾</span>
+        <div class="category" id="cat-s2-1">
+          <div class="category-header" onclick="toggleCat('s2-1')">
+            <span class="category-num">A</span>
+            <span class="category-name">Study Design & Ethics</span>
+            <span class="category-stats" id="stats-s2-1">0/6</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s2-1"></div>
         </div>
-        <div class="category-body" id="body-s2-2"></div>
-      </div>
 
-      <div class="category" id="cat-s2-3">
-        <div class="category-header" onclick="toggleCat('s2-3')">
-          <span class="category-num">C</span>
-          <span class="category-name">Intervention & Protocol Description</span>
-          <span class="category-stats" id="stats-s2-3">0/6</span>
-          <span class="category-toggle">▾</span>
+        <div class="category" id="cat-s2-2">
+          <div class="category-header" onclick="toggleCat('s2-2')">
+            <span class="category-num">B</span>
+            <span class="category-name">Subject Characterization</span>
+            <span class="category-stats" id="stats-s2-2">0/7</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s2-2"></div>
         </div>
-        <div class="category-body" id="body-s2-3"></div>
-      </div>
 
-      <div class="category" id="cat-s2-4">
-        <div class="category-header" onclick="toggleCat('s2-4')">
-          <span class="category-num">D</span>
-          <span class="category-name">Outcome Measures & Statistics</span>
-          <span class="category-stats" id="stats-s2-4">0/7</span>
-          <span class="category-toggle">▾</span>
+        <div class="category" id="cat-s2-3">
+          <div class="category-header" onclick="toggleCat('s2-3')">
+            <span class="category-num">C</span>
+            <span class="category-name">Intervention & Protocol Description</span>
+            <span class="category-stats" id="stats-s2-3">0/6</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s2-3"></div>
         </div>
-        <div class="category-body" id="body-s2-4"></div>
-      </div>
-    </div>
 
-    <!-- SECTION 3: Device Properties -->
-    <div class="section" id="section-s3">
-      <div class="section-header">
-        <div class="section-tag">Table III — IEEE P2794</div>
-        <div class="section-title">Neural Interface Physical Device Properties</div>
-        <div class="section-desc">Electrode/transducer characteristics, implant geometry, materials, biocompatibility, placement, and system architecture. The most underreported area in NI literature.</div>
-        <div class="section-progress">
-          <span id="prog-s3-text">0 / 0</span>
-          <div class="section-bar-wrap"><div class="section-bar-fill" id="prog-s3-bar" style="width:0%"></div></div>
-        </div>
-      </div>
-
-      <div class="category" id="cat-s3-1">
-        <div class="category-header" onclick="toggleCat('s3-1')">
-          <span class="category-num">A</span>
-          <span class="category-name">Device Identification & Geometry</span>
-          <span class="category-stats" id="stats-s3-1">0/7</span>
-          <span class="category-toggle">▾</span>
-        </div>
-        <div class="category-body" id="body-s3-1"></div>
-      </div>
-
-      <div class="category" id="cat-s3-2">
-        <div class="category-header" onclick="toggleCat('s3-2')">
-          <span class="category-num">B</span>
-          <span class="category-name">Materials & Biocompatibility</span>
-          <span class="category-stats" id="stats-s3-2">0/5</span>
-          <span class="category-toggle">▾</span>
-        </div>
-        <div class="category-body" id="body-s3-2"></div>
-      </div>
-
-      <div class="category" id="cat-s3-3">
-        <div class="category-header" onclick="toggleCat('s3-3')">
-          <span class="category-num">C</span>
-          <span class="category-name">Implant Placement & Verification</span>
-          <span class="category-stats" id="stats-s3-3">0/6</span>
-          <span class="category-toggle">▾</span>
-        </div>
-        <div class="category-body" id="body-s3-3"></div>
-      </div>
-
-      <div class="category" id="cat-s3-4">
-        <div class="category-header" onclick="toggleCat('s3-4')">
-          <span class="category-num">D</span>
-          <span class="category-name">Electrode Electrical Properties</span>
-          <span class="category-stats" id="stats-s3-4">0/6</span>
-          <span class="category-toggle">▾</span>
-        </div>
-        <div class="category-body" id="body-s3-4"></div>
-      </div>
-    </div>
-
-    <!-- SECTION 4: Signal Processing -->
-    <div class="section" id="section-s4">
-      <div class="section-header">
-        <div class="section-tag">Table IV — IEEE P2794 / ISO 22077-2022</div>
-        <div class="section-title">Signal Acquisition &amp; Processing Properties</div>
-        <div class="section-desc">Hardware signal conditioning, digitization, filtering, artifact management, and algorithm reporting for both recording and neuromodulation systems. Includes medical waveform data format compliance per ISO 22077-2022.</div>
-        <div class="section-progress">
-          <span id="prog-s4-text">0 / 0</span>
-          <div class="section-bar-wrap"><div class="section-bar-fill" id="prog-s4-bar" style="width:0%"></div></div>
+        <div class="category" id="cat-s2-4">
+          <div class="category-header" onclick="toggleCat('s2-4')">
+            <span class="category-num">D</span>
+            <span class="category-name">Outcome Measures & Statistics</span>
+            <span class="category-stats" id="stats-s2-4">0/7</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s2-4"></div>
         </div>
       </div>
 
-      <div class="category" id="cat-s4-1">
-        <div class="category-header" onclick="toggleCat('s4-1')">
-          <span class="category-num">A</span>
-          <span class="category-name">Hardware Acquisition System</span>
-          <span class="category-stats" id="stats-s4-1">0/7</span>
-          <span class="category-toggle">▾</span>
+      <!-- SECTION 3: Device Properties -->
+      <div class="section" id="section-s3">
+        <div class="section-header">
+          <div class="section-tag">Table III — IEEE P2794</div>
+          <div class="section-title">Neural Interface Physical Device Properties</div>
+          <div class="section-desc">Electrode/transducer characteristics, implant geometry, materials, biocompatibility,
+            placement, and system architecture. The most underreported area in NI literature.</div>
+          <div class="section-progress">
+            <span id="prog-s3-text">0 / 0</span>
+            <div class="section-bar-wrap">
+              <div class="section-bar-fill" id="prog-s3-bar" style="width:0%"></div>
+            </div>
+          </div>
         </div>
-        <div class="category-body" id="body-s4-1"></div>
-      </div>
 
-      <div class="category" id="cat-s4-2">
-        <div class="category-header" onclick="toggleCat('s4-2')">
-          <span class="category-num">B</span>
-          <span class="category-name">Signal Conditioning & Filtering</span>
-          <span class="category-stats" id="stats-s4-2">0/6</span>
-          <span class="category-toggle">▾</span>
+        <div class="category" id="cat-s3-1">
+          <div class="category-header" onclick="toggleCat('s3-1')">
+            <span class="category-num">A</span>
+            <span class="category-name">Device Identification & Geometry</span>
+            <span class="category-stats" id="stats-s3-1">0/7</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s3-1"></div>
         </div>
-        <div class="category-body" id="body-s4-2"></div>
-      </div>
 
-      <div class="category" id="cat-s4-3">
-        <div class="category-header" onclick="toggleCat('s4-3')">
-          <span class="category-num">C</span>
-          <span class="category-name">Stimulation Waveform Parameters</span>
-          <span class="category-stats" id="stats-s4-3">0/7</span>
-          <span class="category-toggle">▾</span>
+        <div class="category" id="cat-s3-2">
+          <div class="category-header" onclick="toggleCat('s3-2')">
+            <span class="category-num">B</span>
+            <span class="category-name">Materials & Biocompatibility</span>
+            <span class="category-stats" id="stats-s3-2">0/5</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s3-2"></div>
         </div>
-        <div class="category-body" id="body-s4-3"></div>
-      </div>
 
-      <div class="category" id="cat-s4-4">
-        <div class="category-header" onclick="toggleCat('s4-4')">
-          <span class="category-num">D</span>
-          <span class="category-name">Feature Extraction & Algorithms</span>
-          <span class="category-stats" id="stats-s4-4">0/6</span>
-          <span class="category-toggle">▾</span>
+        <div class="category" id="cat-s3-3">
+          <div class="category-header" onclick="toggleCat('s3-3')">
+            <span class="category-num">C</span>
+            <span class="category-name">Implant Placement & Verification</span>
+            <span class="category-stats" id="stats-s3-3">0/6</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s3-3"></div>
         </div>
-        <div class="category-body" id="body-s4-4"></div>
-      </div>
 
-      <div class="category" id="cat-s4-5">
-        <div class="category-header" onclick="toggleCat('s4-5')">
-          <span class="category-num">E</span>
-          <span class="category-name">Medical Waveform Format (ISO 22077-2022)</span>
-          <span class="category-stats" id="stats-s4-5">0/7</span>
-          <span class="category-toggle">▾</span>
-        </div>
-        <div class="category-body" id="body-s4-5"></div>
-      </div>
-    </div>
-
-    <!-- SECTION 5: Results & Discussion -->
-    <div class="section" id="section-s5">
-      <div class="section-header">
-        <div class="section-tag">Section III.D — IEEE P2794</div>
-        <div class="section-title">Results & Discussion Reporting</div>
-        <div class="section-desc">Presentation of outcomes, adverse events, graphical representations, statistical reporting, and discussion of generalizability, limitations, and clinical significance.</div>
-        <div class="section-progress">
-          <span id="prog-s5-text">0 / 0</span>
-          <div class="section-bar-wrap"><div class="section-bar-fill" id="prog-s5-bar" style="width:0%"></div></div>
+        <div class="category" id="cat-s3-4">
+          <div class="category-header" onclick="toggleCat('s3-4')">
+            <span class="category-num">D</span>
+            <span class="category-name">Electrode Electrical Properties</span>
+            <span class="category-stats" id="stats-s3-4">0/6</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s3-4"></div>
         </div>
       </div>
 
-      <div class="category" id="cat-s5-1">
-        <div class="category-header" onclick="toggleCat('s5-1')">
-          <span class="category-num">A</span>
-          <span class="category-name">Data Presentation</span>
-          <span class="category-stats" id="stats-s5-1">0/5</span>
-          <span class="category-toggle">▾</span>
+      <!-- SECTION 4: Signal Processing -->
+      <div class="section" id="section-s4">
+        <div class="section-header">
+          <div class="section-tag">Table IV — IEEE P2794 / ISO 22077-2022</div>
+          <div class="section-title">Signal Acquisition &amp; Processing Properties</div>
+          <div class="section-desc">Hardware signal conditioning, digitization, filtering, artifact management, and
+            algorithm reporting for both recording and neuromodulation systems. Includes medical waveform data format
+            compliance per ISO 22077-2022.</div>
+          <div class="section-progress">
+            <span id="prog-s4-text">0 / 0</span>
+            <div class="section-bar-wrap">
+              <div class="section-bar-fill" id="prog-s4-bar" style="width:0%"></div>
+            </div>
+          </div>
         </div>
-        <div class="category-body" id="body-s5-1"></div>
-      </div>
 
-      <div class="category" id="cat-s5-2">
-        <div class="category-header" onclick="toggleCat('s5-2')">
-          <span class="category-num">B</span>
-          <span class="category-name">Adverse Events & Technical Issues</span>
-          <span class="category-stats" id="stats-s5-2">0/4</span>
-          <span class="category-toggle">▾</span>
+        <div class="category" id="cat-s4-1">
+          <div class="category-header" onclick="toggleCat('s4-1')">
+            <span class="category-num">A</span>
+            <span class="category-name">Hardware Acquisition System</span>
+            <span class="category-stats" id="stats-s4-1">0/7</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s4-1"></div>
         </div>
-        <div class="category-body" id="body-s5-2"></div>
-      </div>
 
-      <div class="category" id="cat-s5-3">
-        <div class="category-header" onclick="toggleCat('s5-3')">
-          <span class="category-num">C</span>
-          <span class="category-name">Discussion & Interpretation</span>
-          <span class="category-stats" id="stats-s5-3">0/7</span>
-          <span class="category-toggle">▾</span>
+        <div class="category" id="cat-s4-2">
+          <div class="category-header" onclick="toggleCat('s4-2')">
+            <span class="category-num">B</span>
+            <span class="category-name">Signal Conditioning & Filtering</span>
+            <span class="category-stats" id="stats-s4-2">0/6</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s4-2"></div>
         </div>
-        <div class="category-body" id="body-s5-3"></div>
-      </div>
-    </div>
 
-    <!-- AI COMPLIANCE ASSISTANT -->
-    <div class="section" id="section-llm">
-      <div class="section-header">
-        <div class="section-tag">AI Assistant — Placeholder</div>
-        <div class="section-title">AI Compliance Assistant</div>
-        <div class="section-desc">Natural language compliance queries via a RAG-limited LLM fine-tuned for neural recording standards interpretation (IEEE P2794, ISO 22077-2022). Enter a question to receive targeted guidance on specific requirements. <em style="color:var(--amber)">Backend not yet connected — placeholder interface.</em></div>
+        <div class="category" id="cat-s4-3">
+          <div class="category-header" onclick="toggleCat('s4-3')">
+            <span class="category-num">C</span>
+            <span class="category-name">Stimulation Waveform Parameters</span>
+            <span class="category-stats" id="stats-s4-3">0/7</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s4-3"></div>
+        </div>
+
+        <div class="category" id="cat-s4-4">
+          <div class="category-header" onclick="toggleCat('s4-4')">
+            <span class="category-num">D</span>
+            <span class="category-name">Feature Extraction & Algorithms</span>
+            <span class="category-stats" id="stats-s4-4">0/6</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s4-4"></div>
+        </div>
+
+        <div class="category" id="cat-s4-5">
+          <div class="category-header" onclick="toggleCat('s4-5')">
+            <span class="category-num">E</span>
+            <span class="category-name">Medical Waveform Format (ISO 22077-2022)</span>
+            <span class="category-stats" id="stats-s4-5">0/7</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s4-5"></div>
+        </div>
       </div>
 
-      <div class="llm-panel">
-        <div class="llm-badge">⧆ RAG-LLM ENDPOINT — NOT YET CONNECTED</div>
-        <p style="font-size:13px;color:var(--text);margin-bottom:1.25rem;line-height:1.65;">
-          This interface will connect to a fine-tuned language model with retrieval-augmented generation (RAG)
-          scoped to IEEE P2794, ISO 22077-2022, ISO 10993, and related neural recording compliance standards.
-          The model will be capable of interpreting specific requirements, resolving ambiguities, and providing
-          checklist guidance grounded in normative source text.
-        </p>
-        <div style="margin-bottom:0.5rem;font-size:12px;font-weight:600;color:var(--text-bright);">Query</div>
-        <textarea class="llm-textarea" id="llm-query"
-          placeholder="Examples:• What exactly does IEEE P2794 require for electrode impedance reporting?
+      <!-- SECTION 5: Results & Discussion -->
+      <div class="section" id="section-s5">
+        <div class="section-header">
+          <div class="section-tag">Section III.D — IEEE P2794</div>
+          <div class="section-title">Results & Discussion Reporting</div>
+          <div class="section-desc">Presentation of outcomes, adverse events, graphical representations, statistical
+            reporting, and discussion of generalizability, limitations, and clinical significance.</div>
+          <div class="section-progress">
+            <span id="prog-s5-text">0 / 0</span>
+            <div class="section-bar-wrap">
+              <div class="section-bar-fill" id="prog-s5-bar" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="category" id="cat-s5-1">
+          <div class="category-header" onclick="toggleCat('s5-1')">
+            <span class="category-num">A</span>
+            <span class="category-name">Data Presentation</span>
+            <span class="category-stats" id="stats-s5-1">0/5</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s5-1"></div>
+        </div>
+
+        <div class="category" id="cat-s5-2">
+          <div class="category-header" onclick="toggleCat('s5-2')">
+            <span class="category-num">B</span>
+            <span class="category-name">Adverse Events & Technical Issues</span>
+            <span class="category-stats" id="stats-s5-2">0/4</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s5-2"></div>
+        </div>
+
+        <div class="category" id="cat-s5-3">
+          <div class="category-header" onclick="toggleCat('s5-3')">
+            <span class="category-num">C</span>
+            <span class="category-name">Discussion & Interpretation</span>
+            <span class="category-stats" id="stats-s5-3">0/7</span>
+            <span class="category-toggle">▾</span>
+          </div>
+          <div class="category-body" id="body-s5-3"></div>
+        </div>
+      </div>
+
+      <!-- AI COMPLIANCE ASSISTANT -->
+      <div class="section" id="section-llm">
+        <div class="section-header">
+          <div class="section-tag">AI Assistant</div>
+          <div class="section-title">AI Compliance Assistant</div>
+          <div class="section-desc">Natural language compliance queries with selectable cloud frontier and LM Studio
+            local models. The assistant can update checklist state and notes via backend tool calls.</div>
+        </div>
+
+        <div class="llm-panel">
+          <div class="llm-badge">⧆ MODEL + TOOLCALL MODE</div>
+          <p style="font-size:13px;color:var(--text);margin-bottom:1.25rem;line-height:1.65;">
+            Select a provider and model, then ask compliance questions or request checklist updates.
+            The assistant can invoke backend tools to check/uncheck items, mark N/A, and write notes.
+            RAG retrieval is connected as a Chroma MCP stub for future standards-grounded expansion.
+          </p>
+          <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.75rem;align-items:flex-end;">
+            <label
+              style="display:flex;flex-direction:column;gap:0.35rem;font-size:12px;color:var(--text-bright);min-width:280px;">
+              Provider
+              <select id="llm-provider" class="llm-textarea" style="min-height:44px;padding:0.5rem 0.65rem;"
+                onchange="onAIProviderChange()"></select>
+            </label>
+            <label
+              style="display:flex;flex-direction:column;gap:0.35rem;font-size:12px;color:var(--text-bright);min-width:280px;">
+              Model
+              <select id="llm-model" class="llm-textarea" style="min-height:44px;padding:0.5rem 0.65rem;"></select>
+            </label>
+            <button class="btn btn-ghost" onclick="loadAIOptions()">↻ Refresh Models</button>
+          </div>
+          <div style="margin-bottom:0.5rem;font-size:12px;font-weight:600;color:var(--text-bright);">Query</div>
+          <textarea class="llm-textarea" id="llm-query" placeholder="Examples:• What exactly does IEEE P2794 require for electrode impedance reporting?
 • How should I document sampling frequency to satisfy both IEEE P2794 and ISO 22077-2022?
 • What constitutes a compliant waveform timestamp per ISO 22077?
-• Which items are required vs recommended for a chronic animal study?
+• Which items are required vs recommended for a chronic animal study?"></textarea>
+          <div style="display:flex;gap:0.75rem;margin-top:0.75rem;align-items:center;flex-wrap:wrap;">
+            <button id="llm-submit-btn" class="btn btn-ghost" onclick="askComplianceAI()">
+              ⧆ Ask Compliance AI
+            </button>
+            <span id="llm-status" style="font-family:var(--mono);font-size:10px;color:var(--text-dim);">Loading
+              provider/model options...</span>
+          </div>
+        </div>
 
-[Placeholder — RAG-LLM backend not yet configured]"></textarea>
-        <div style="display:flex;gap:0.75rem;margin-top:0.75rem;align-items:center;flex-wrap:wrap;">
-          <button class="btn btn-ghost" disabled
-            style="opacity:0.45;cursor:not-allowed;border-color:#2a3648;">
-            ⧆ Ask Compliance AI — Coming Soon
-          </button>
-          <span style="font-family:var(--mono);font-size:10px;color:var(--text-dim);">LLM endpoint not configured — placeholder only</span>
+        <div class="report-box">
+          <h3>Response</h3>
+          <div class="llm-response" id="llm-response">
+            Ask a question and the assistant response will appear here.
+          </div>
+        </div>
+
+        <div class="report-box">
+          <h3>Automated Gap Analysis &amp; Standards References</h3>
+          <div class="llm-response" id="llm-suggestions">
+            Tool activity and RAG stub results will appear here.
+          </div>
         </div>
       </div>
 
-      <div class="report-box">
-        <h3>Response</h3>
-        <div class="llm-response" id="llm-response">
-          [Awaiting LLM backend integration — responses will appear here once the RAG-LLM service is configured.
-          The model will cite specific clauses from IEEE P2794 and ISO 22077-2022 in its answers.]
+      <!-- EXPORT -->
+      <div class="section" id="section-export">
+        <div class="section-header">
+          <div class="section-tag">Export</div>
+          <div class="section-title">Compliance Report</div>
+          <div class="section-desc">Generate a structured compliance report for your records, submission cover letters,
+            or reviewer documentation.</div>
+        </div>
+
+        <div class="report-box">
+          <h3>Summary Report</h3>
+          <pre class="report-content" id="report-text">Generate report by clicking below...</pre>
+        </div>
+
+        <div class="report-box">
+          <h3>Outstanding Required Items</h3>
+          <ul class="missing-list" id="missing-req"></ul>
+        </div>
+
+        <div class="report-box">
+          <h3>Outstanding Recommended Items</h3>
+          <ul class="missing-list" id="missing-rec"></ul>
+        </div>
+
+        <div style="display:flex; gap:1rem; margin-top:1rem;">
+          <button class="btn btn-teal" onclick="generateReport()">↻ Refresh Report</button>
+          <button class="btn btn-ghost" onclick="copyReport()">Copy to Clipboard</button>
         </div>
       </div>
 
-      <div class="report-box">
-        <h3>Automated Gap Analysis &amp; Standards References</h3>
-        <div class="llm-response" id="llm-suggestions">
-          [Placeholder — Once connected, the AI will automatically cross-reference your incomplete checklist items
-          against IEEE P2794, ISO 22077-2022, ISO 10993, EQUATOR guidelines, and other relevant standards,
-          and suggest corrective actions for each outstanding requirement.]
-        </div>
-      </div>
-    </div>
+    </main>
+  </div>
 
-    <!-- EXPORT -->
-    <div class="section" id="section-export">
-      <div class="section-header">
-        <div class="section-tag">Export</div>
-        <div class="section-title">Compliance Report</div>
-        <div class="section-desc">Generate a structured compliance report for your records, submission cover letters, or reviewer documentation.</div>
-      </div>
+  <div class="footer-strip">
+    <span class="footer-teal">IEEE P2794 • ISO 22077-2022</span>
+    <span>Neural Recording Compliance Tool</span>
+    <span>Eiber et al., IEEE OJEMB Vol.2, 2021</span>
+    <span style="margin-left:auto">Compliance data stored locally in-session</span>
+  </div>
 
-      <div class="report-box">
-        <h3>Summary Report</h3>
-        <pre class="report-content" id="report-text">Generate report by clicking below...</pre>
-      </div>
-
-      <div class="report-box">
-        <h3>Outstanding Required Items</h3>
-        <ul class="missing-list" id="missing-req"></ul>
-      </div>
-
-      <div class="report-box">
-        <h3>Outstanding Recommended Items</h3>
-        <ul class="missing-list" id="missing-rec"></ul>
-      </div>
-
-      <div style="display:flex; gap:1rem; margin-top:1rem;">
-        <button class="btn btn-teal" onclick="generateReport()">↻ Refresh Report</button>
-        <button class="btn btn-ghost" onclick="copyReport()">Copy to Clipboard</button>
-      </div>
-    </div>
-
-  </main>
-</div>
-
-<div class="footer-strip">
-  <span class="footer-teal">IEEE P2794 • ISO 22077-2022</span>
-  <span>Neural Recording Compliance Tool</span>
-  <span>Eiber et al., IEEE OJEMB Vol.2, 2021</span>
-  <span style="margin-left:auto">Compliance data stored locally in-session</span>
-</div>
-
-<script>
-// ============================================================
-// DATA DEFINITIONS — All checklist items mapped to RSNIR paper
-// ============================================================
-const SECTIONS = {
-  s1: {
-    title: 'Study Aims & Context',
-    tag: 'Table I',
-    cats: {
-      's1-1': {
-        name: 'Publication Metadata',
-        items: [
-          { id: 's1-1-1', label: 'NI technology(ies) specified in publicly-accessible metadata (title, abstract, keywords)', level: 'req' },
-          { id: 's1-1-2', label: 'Neuroanatomic target(s) specified in publicly-accessible metadata', level: 'req' },
-          { id: 's1-1-3', label: 'Use paradigm(s) / application(s) and overall study design specified in metadata', level: 'req' },
-        ]
+  <script>
+    // ============================================================
+    // DATA DEFINITIONS — All checklist items mapped to RSNIR paper
+    // ============================================================
+    const SECTIONS = {
+      s1: {
+        title: 'Study Aims & Context',
+        tag: 'Table I',
+        cats: {
+          's1-1': {
+            name: 'Publication Metadata',
+            items: [
+              { id: 's1-1-1', label: 'NI technology(ies) specified in publicly-accessible metadata (title, abstract, keywords)', level: 'req' },
+              { id: 's1-1-2', label: 'Neuroanatomic target(s) specified in publicly-accessible metadata', level: 'req' },
+              { id: 's1-1-3', label: 'Use paradigm(s) / application(s) and overall study design specified in metadata', level: 'req' },
+            ]
+          },
+          's1-2': {
+            name: 'Scientific Context & Rationale',
+            items: [
+              { id: 's1-2-1', label: 'Fundamental capabilities and limitations of the current technological state-of-the-art are identified with reference to authoritative works', level: 'req' },
+              { id: 's1-2-2', label: 'Scientific knowledge gaps addressed by the current study are clearly stated', level: 'req' },
+              { id: 's1-2-3', label: 'Technological or methodological innovations proposed by the study are specified', level: 'req' },
+              { id: 's1-2-4', label: 'Testable scientific hypotheses are explicitly stated', level: 'req' },
+              { id: 's1-2-5', label: 'Primary and secondary outcome measures are stated in relation to study hypotheses', level: 'req' },
+            ]
+          },
+          's1-3': {
+            name: 'NI System Classification',
+            items: [
+              { id: 's1-3-1', label: 'Developmental stage is identified (technology development / animal studies / clinical validation)', level: 'req' },
+              { id: 's1-3-2', label: 'NI operation mode(s) are specified: recording/sensing, stimulation/neuromodulation, closed-loop control, physical/biological modification, or neural augmentation', level: 'req' },
+              { id: 's1-3-3', label: 'Target neuroanatomical structure(s) are specified using a formal vocabulary (e.g., FIPAT Terminologia Neuroanatomica) or recognized atlas', level: 'req' },
+              { id: 's1-3-4', label: 'Device-tissue interface type and region are specified', level: 'req' },
+              { id: 's1-3-5', label: 'NI application scenario is described (replacing / restoring / enhancing / supplementing / improving / studying neurological function)', level: 'rec' },
+            ]
+          }
+        }
       },
-      's1-2': {
-        name: 'Scientific Context & Rationale',
-        items: [
-          { id: 's1-2-1', label: 'Fundamental capabilities and limitations of the current technological state-of-the-art are identified with reference to authoritative works', level: 'req' },
-          { id: 's1-2-2', label: 'Scientific knowledge gaps addressed by the current study are clearly stated', level: 'req' },
-          { id: 's1-2-3', label: 'Technological or methodological innovations proposed by the study are specified', level: 'req' },
-          { id: 's1-2-4', label: 'Testable scientific hypotheses are explicitly stated', level: 'req' },
-          { id: 's1-2-5', label: 'Primary and secondary outcome measures are stated in relation to study hypotheses', level: 'req' },
-        ]
+      s2: {
+        title: 'Experimental Design',
+        tag: 'Table II',
+        cats: {
+          's2-1': {
+            name: 'Study Design & Ethics',
+            items: [
+              { id: 's2-1-1', label: 'Overall experimental paradigm identified using established taxonomy (prospective/retrospective, cohort, RCT, case-control, etc.)', level: 'req' },
+              { id: 's2-1-2', label: 'Within-subjects or between-subjects design explicitly stated', level: 'req' },
+              { id: 's2-1-3', label: 'Local regulatory compliance documented', level: 'req' },
+              { id: 's2-1-4', label: 'Institutional review board (IRB/IACUC) approval reported', level: 'req' },
+              { id: 's2-1-5', label: 'Declaration of Helsinki compliance confirmed (for human studies)', level: 'req' },
+              { id: 's2-1-6', label: 'For crossover designs: randomization of intervention sequence and washout period are described', level: 'req' },
+            ]
+          },
+          's2-2': {
+            name: 'Subject Characterization',
+            items: [
+              { id: 's2-2-1', label: 'All inclusion and exclusion criteria reported', level: 'req' },
+              { id: 's2-2-2', label: 'Recruitment methods and group allocation described', level: 'req' },
+              { id: 's2-2-3', label: 'Baseline outcome measures noted before intervention onset', level: 'req' },
+              { id: 's2-2-4', label: 'Relevant clinical and demographic characteristics reported for all subjects', level: 'req' },
+              { id: 's2-2-5', label: 'For animal studies: species, strain, sex, age, weight, and housing conditions reported', level: 'req' },
+              { id: 's2-2-6', label: 'Drug/anesthetic protocols reported (many drugs affect nervous system and NI performance)', level: 'req' },
+              { id: 's2-2-7', label: 'Follow-up data collection for monitoring clinical evolution after intervention', level: 'rec' },
+            ]
+          },
+          's2-3': {
+            name: 'Intervention & Protocol Description',
+            items: [
+              { id: 's2-3-1', label: 'All interventions described in sufficient detail to permit replication', level: 'req' },
+              { id: 's2-3-2', label: 'Stimulation and recording protocols, including experimental conditions, reported', level: 'req' },
+              { id: 's2-3-3', label: 'Sensory stimuli (visual, auditory, tactile, etc.) described per Table II if used in experimental or control conditions', level: 'req' },
+              { id: 's2-3-4', label: 'Behavioral biases and mitigation strategies reported (handedness, education, expectations)', level: 'rec' },
+              { id: 's2-3-5', label: 'For complex stimuli (movies, speech): examples provided as supplementary data', level: 'rec' },
+              { id: 's2-3-6', label: 'Blinded assessment of outcomes employed and described', level: 'rec' },
+            ]
+          },
+          's2-4': {
+            name: 'Outcome Measures & Statistics',
+            items: [
+              { id: 's2-4-1', label: 'All outcome and performance assessment measures precisely defined', level: 'req' },
+              { id: 's2-4-2', label: 'Selection and relevance of all measures justified with respect to study aims', level: 'req' },
+              { id: 's2-4-3', label: 'Data-processing and statistical methods reported sufficiently to reproduce results from raw data', level: 'req' },
+              { id: 's2-4-4', label: 'Data sets between which each statistical comparison was conducted are clearly identified and justified', level: 'req' },
+              { id: 's2-4-5', label: 'Basic signal quality metrics (e.g., signal-to-noise ratio) reported', level: 'rec' },
+              { id: 's2-4-6', label: 'Usability and user satisfaction scores included', level: 'rec' },
+              { id: 's2-4-7', label: 'Intended analyses documented and disclosed prior to data collection (pre-registration) to minimize p-hacking', level: 'rec' },
+            ]
+          }
+        }
       },
-      's1-3': {
-        name: 'NI System Classification',
-        items: [
-          { id: 's1-3-1', label: 'Developmental stage is identified (technology development / animal studies / clinical validation)', level: 'req' },
-          { id: 's1-3-2', label: 'NI operation mode(s) are specified: recording/sensing, stimulation/neuromodulation, closed-loop control, physical/biological modification, or neural augmentation', level: 'req' },
-          { id: 's1-3-3', label: 'Target neuroanatomical structure(s) are specified using a formal vocabulary (e.g., FIPAT Terminologia Neuroanatomica) or recognized atlas', level: 'req' },
-          { id: 's1-3-4', label: 'Device-tissue interface type and region are specified', level: 'req' },
-          { id: 's1-3-5', label: 'NI application scenario is described (replacing / restoring / enhancing / supplementing / improving / studying neurological function)', level: 'rec' },
-        ]
+      s3: {
+        title: 'Device Properties',
+        tag: 'Table III',
+        cats: {
+          's3-1': {
+            name: 'Device Identification & Geometry',
+            items: [
+              { id: 's3-1-1', label: 'NI device name, manufacturer, and model/catalogue number reported', level: 'req' },
+              { id: 's3-1-2', label: 'Number of electrodes/transducers and their geometric arrangement described', level: 'req' },
+              { id: 's3-1-3', label: 'Electrode/transducer dimensions (size, shape, area) reported', level: 'req' },
+              { id: 's3-1-4', label: 'Inter-electrode spacing or pitch reported (for arrays)', level: 'req' },
+              { id: 's3-1-5', label: 'Labelled diagram of electrode/transducer sizes and locations provided for custom or modified devices', level: 'req' },
+              { id: 's3-1-6', label: 'System architecture block diagram provided (analogous to Fig. 2 of RSNIR paper)', level: 'rec' },
+              { id: 's3-1-7', label: 'Expected and observed implant lifespans reported (for full system studies)', level: 'rec' },
+            ]
+          },
+          's3-2': {
+            name: 'Materials & Biocompatibility',
+            items: [
+              { id: 's3-2-1', label: 'Electrode/transducer substrate and coating materials specified', level: 'req' },
+              { id: 's3-2-2', label: 'Encapsulation/packaging materials and biocompatibility assessment referenced (per ISO 10993)', level: 'req' },
+              { id: 's3-2-3', label: 'Implant duration classified (sub-acute: >24h,<14d; sub-chronic: 14–28d; chronic: >28d per ISO 10993)', level: 'req' },
+              { id: 's3-2-4', label: 'MRI compatibility information reported if applicable', level: 'rec' },
+              { id: 's3-2-5', label: 'Fabrication technique reported (mechanical and electrochemical properties depend on it)', level: 'req' },
+            ]
+          },
+          's3-3': {
+            name: 'Implant Placement & Verification',
+            items: [
+              { id: 's3-3-1', label: 'Anatomical structures specified using formal vocabulary (FIPAT) or recognized atlas', level: 'req' },
+              { id: 's3-3-2', label: 'Location of each component relative to anatomical landmarks described with expected error margins', level: 'req' },
+              { id: 's3-3-3', label: 'Implantation and device positioning procedures described', level: 'req' },
+              { id: 's3-3-4', label: 'Criteria for surgical repositioning or subject exclusion stated', level: 'req' },
+              { id: 's3-3-5', label: 'Procedures to confirm device position during or after experiment described (histology, CT, etc.)', level: 'req' },
+              { id: 's3-3-6', label: 'Predicted or observed failure modes reported', level: 'rec' },
+            ]
+          },
+          's3-4': {
+            name: 'Electrode Electrical Properties',
+            items: [
+              { id: 's3-4-1', label: 'Electrode impedance magnitude and frequency reported (in equivalent in-vivo conditions)', level: 'req' },
+              { id: 's3-4-2', label: 'Electrode impedance phase reported', level: 'rec' },
+              { id: 's3-4-3', label: 'Charge injection limit (for stimulation electrodes) reported', level: 'req' },
+              { id: 's3-4-4', label: 'Electrode terminology uses unambiguous labels (E1, E2 etc.; avoid anode/cathode in biphasic contexts)', level: 'req' },
+              { id: 's3-4-5', label: '"Return" electrode used and labeled correctly for current-controlled stimuli; "reference" for recording', level: 'req' },
+              { id: 's3-4-6', label: 'Terms such as "earth," "neutral," "safety ground" avoided (patients must never be connected to earth)', level: 'req' },
+            ]
+          }
+        }
+      },
+      s4: {
+        title: 'Signal Processing',
+        tag: 'Table IV',
+        cats: {
+          's4-1': {
+            name: 'Hardware Acquisition System',
+            items: [
+              { id: 's4-1-1', label: 'Amplifier make, model, and gain (or gain range) reported', level: 'req' },
+              { id: 's4-1-2', label: 'Sampling rate of ADC reported for all digitized channels', level: 'req' },
+              { id: 's4-1-3', label: 'Bit resolution (bits/sample) of ADC reported', level: 'req' },
+              { id: 's4-1-4', label: 'Input-referred noise level (e.g., µVrms) of recording system reported', level: 'req' },
+              { id: 's4-1-5', label: 'Common-mode rejection ratio (CMRR) reported', level: 'rec' },
+              { id: 's4-1-6', label: 'Hardware signal conditioning chain described in order (amplification, filtering, ADC)', level: 'req' },
+              { id: 's4-1-7', label: 'Signal saturation during regular use (e.g., during stimulation) noted with expected duration of invalid signal', level: 'req' },
+            ]
+          },
+          's4-2': {
+            name: 'Signal Conditioning & Filtering',
+            items: [
+              { id: 's4-2-1', label: 'All filter types, order, and cutoff frequencies reported for each processing stage', level: 'req' },
+              { id: 's4-2-2', label: 'High-pass filters used for transient signals characterized by time constant (not just cutoff) to avoid artifact mimicry', level: 'req' },
+              { id: 's4-2-3', label: 'Causal vs. non-causal (e.g., filtfilt) filtering clearly distinguished and justified (non-causal can cause pre-stimulus responses)', level: 'req' },
+              { id: 's4-2-4', label: 'Artifact rejection and/or management strategies described (stimulation artifacts, motion artifacts)', level: 'req' },
+              { id: 's4-2-5', label: 'Reference signal configuration described (e.g., common average, bipolar, local field)', level: 'req' },
+              { id: 's4-2-6', label: 'All signal processing steps described in sequential order', level: 'req' },
+            ]
+          },
+          's4-3': {
+            name: 'Stimulation Waveform Parameters',
+            items: [
+              { id: 's4-3-1', label: 'Stimulation waveform shape described (monophasic, biphasic, charge-balanced, etc.)', level: 'req' },
+              { id: 's4-3-2', label: 'Phase duration(s) reported', level: 'req' },
+              { id: 's4-3-3', label: 'Amplitude (current or voltage) and compliance voltage reported', level: 'req' },
+              { id: 's4-3-4', label: 'Stimulation frequency (pulse repetition rate) reported', level: 'req' },
+              { id: 's4-3-5', label: 'Interphase gap (if any) reported', level: 'req' },
+              { id: 's4-3-6', label: 'Charge per phase and charge density calculated and reported', level: 'req' },
+              { id: 's4-3-7', label: 'Stimulation delivery mode (constant-current vs. constant-voltage) specified', level: 'req' },
+            ]
+          },
+          's4-4': {
+            name: 'Feature Extraction & Algorithms',
+            items: [
+              { id: 's4-4-1', label: 'Signal features extracted (spike rates, LFP bands, etc.) clearly defined with biophysical justification for novel approaches', level: 'req' },
+              { id: 's4-4-2', label: 'All analysis algorithms reported and referenced; public code repositories provided where feasible', level: 'req' },
+              { id: 's4-4-3', label: 'Algorithm inputs and outputs clearly specified', level: 'req' },
+              { id: 's4-4-4', label: 'Confidence interval estimates provided (e.g., bootstrap analysis of noisy inputs)', level: 'rec' },
+              { id: 's4-4-5', label: 'Closed-loop control law and parameters reported (for closed-loop NI systems)', level: 'req' },
+              { id: 's4-4-6', label: 'For novel neuromodulation approaches: mechanism of nerve activity modulation described', level: 'req' },
+            ]
+          },
+          's4-5': {
+            name: 'Medical Waveform Format (ISO 22077-2022)',
+            items: [
+              { id: 's4-5-1', label: 'Neural signal data stored or exported in an ISO 22077-compliant format (MFER), EDF+, or documented equivalent with a declared field-by-field mapping', level: 'req' },
+              { id: 's4-5-2', label: 'Waveform channel identifiers, anatomical labels, and electrode type specified in file headers per ISO 22077 channel description requirements', level: 'req' },
+              { id: 's4-5-3', label: 'Absolute timestamps encoded with sub-millisecond precision; clock synchronisation method and maximum drift bounds stated per ISO 22077', level: 'req' },
+              { id: 's4-5-4', label: 'Physical measurement units (µV, mA, etc.) and calibration/scaling factors for all channels documented in waveform metadata per ISO 22077', level: 'req' },
+              { id: 's4-5-5', label: 'Sampling frequency and ADC resolution (bits/sample) encoded in waveform file header fields as required by ISO 22077', level: 'req' },
+              { id: 's4-5-6', label: 'De-identified subject context metadata (age group, sex, clinical condition) included in waveform headers per ISO 22077 patient-information fields', level: 'rec' },
+              { id: 's4-5-7', label: 'Data provenance metadata (recording system make/model, firmware/software version, acquisition date, operator ID) included per ISO 22077 device and operator fields', level: 'req' },
+            ]
+          }
+        }
+      },
+      s5: {
+        title: 'Results & Discussion',
+        tag: 'Section III.D',
+        cats: {
+          's5-1': {
+            name: 'Data Presentation',
+            items: [
+              { id: 's5-1-1', label: 'Results of all analyses described in methods presented (including primary and secondary outcomes)', level: 'req' },
+              { id: 's5-1-2', label: 'Graphical data representation preferred over text; numerical values in figures incorporated or in supplementary materials', level: 'req' },
+              { id: 's5-1-3', label: 'Measurement variability and uncertainty quantified (standard deviations, confidence intervals)', level: 'req' },
+              { id: 's5-1-4', label: 'Inferential statistics report statistical significance (or non-significance) and effect size; normality tested for parametric methods', level: 'req' },
+              { id: 's5-1-5', label: 'NI signal quality measures (SNR, etc.) and example raw data presented', level: 'rec' },
+            ]
+          },
+          's5-2': {
+            name: 'Adverse Events & Technical Issues',
+            items: [
+              { id: 's5-2-1', label: 'All unexpected or adverse events reported (device failures, explantations, subject withdrawal, unplanned deaths)', level: 'req' },
+              { id: 's5-2-2', label: 'All observed technical issues and complications reported (broken electrodes, connections, software failures)', level: 'req' },
+              { id: 's5-2-3', label: 'Rationale provided for exclusion of any data collected within the study protocol', level: 'req' },
+              { id: 's5-2-4', label: 'Post-hoc analyses clearly identified as such', level: 'req' },
+            ]
+          },
+          's5-3': {
+            name: 'Discussion & Interpretation',
+            items: [
+              { id: 's5-3-1', label: 'Extent to which results confirm hypotheses and fulfill study objectives addressed', level: 'req' },
+              { id: 's5-3-2', label: 'Distinction between statistical and clinical/functional significance discussed, referencing effect size and minimal clinically important difference', level: 'req' },
+              { id: 's5-3-3', label: 'Fundamental novelty and significance of findings relative to state of the art addressed', level: 'req' },
+              { id: 's5-3-4', label: 'Generalizability and validity (internal, external, construct, content, face) of results to intended NI users addressed', level: 'req' },
+              { id: 's5-3-5', label: 'Key study limitations identified: confounders, measurement precision, recording stability, subject recruitment biases, withdrawal rates', level: 'req' },
+              { id: 's5-3-6', label: 'Limitations of technology/approach with respect to present and future applications discussed', level: 'req' },
+              { id: 's5-3-7', label: 'Key future challenges (usability, open questions) and comparisons to prior similar studies provided', level: 'rec' },
+            ]
+          }
+        }
       }
-    }
-  },
-  s2: {
-    title: 'Experimental Design',
-    tag: 'Table II',
-    cats: {
-      's2-1': {
-        name: 'Study Design & Ethics',
-        items: [
-          { id: 's2-1-1', label: 'Overall experimental paradigm identified using established taxonomy (prospective/retrospective, cohort, RCT, case-control, etc.)', level: 'req' },
-          { id: 's2-1-2', label: 'Within-subjects or between-subjects design explicitly stated', level: 'req' },
-          { id: 's2-1-3', label: 'Local regulatory compliance documented', level: 'req' },
-          { id: 's2-1-4', label: 'Institutional review board (IRB/IACUC) approval reported', level: 'req' },
-          { id: 's2-1-5', label: 'Declaration of Helsinki compliance confirmed (for human studies)', level: 'req' },
-          { id: 's2-1-6', label: 'For crossover designs: randomization of intervention sequence and washout period are described', level: 'req' },
-        ]
-      },
-      's2-2': {
-        name: 'Subject Characterization',
-        items: [
-          { id: 's2-2-1', label: 'All inclusion and exclusion criteria reported', level: 'req' },
-          { id: 's2-2-2', label: 'Recruitment methods and group allocation described', level: 'req' },
-          { id: 's2-2-3', label: 'Baseline outcome measures noted before intervention onset', level: 'req' },
-          { id: 's2-2-4', label: 'Relevant clinical and demographic characteristics reported for all subjects', level: 'req' },
-          { id: 's2-2-5', label: 'For animal studies: species, strain, sex, age, weight, and housing conditions reported', level: 'req' },
-          { id: 's2-2-6', label: 'Drug/anesthetic protocols reported (many drugs affect nervous system and NI performance)', level: 'req' },
-          { id: 's2-2-7', label: 'Follow-up data collection for monitoring clinical evolution after intervention', level: 'rec' },
-        ]
-      },
-      's2-3': {
-        name: 'Intervention & Protocol Description',
-        items: [
-          { id: 's2-3-1', label: 'All interventions described in sufficient detail to permit replication', level: 'req' },
-          { id: 's2-3-2', label: 'Stimulation and recording protocols, including experimental conditions, reported', level: 'req' },
-          { id: 's2-3-3', label: 'Sensory stimuli (visual, auditory, tactile, etc.) described per Table II if used in experimental or control conditions', level: 'req' },
-          { id: 's2-3-4', label: 'Behavioral biases and mitigation strategies reported (handedness, education, expectations)', level: 'rec' },
-          { id: 's2-3-5', label: 'For complex stimuli (movies, speech): examples provided as supplementary data', level: 'rec' },
-          { id: 's2-3-6', label: 'Blinded assessment of outcomes employed and described', level: 'rec' },
-        ]
-      },
-      's2-4': {
-        name: 'Outcome Measures & Statistics',
-        items: [
-          { id: 's2-4-1', label: 'All outcome and performance assessment measures precisely defined', level: 'req' },
-          { id: 's2-4-2', label: 'Selection and relevance of all measures justified with respect to study aims', level: 'req' },
-          { id: 's2-4-3', label: 'Data-processing and statistical methods reported sufficiently to reproduce results from raw data', level: 'req' },
-          { id: 's2-4-4', label: 'Data sets between which each statistical comparison was conducted are clearly identified and justified', level: 'req' },
-          { id: 's2-4-5', label: 'Basic signal quality metrics (e.g., signal-to-noise ratio) reported', level: 'rec' },
-          { id: 's2-4-6', label: 'Usability and user satisfaction scores included', level: 'rec' },
-          { id: 's2-4-7', label: 'Intended analyses documented and disclosed prior to data collection (pre-registration) to minimize p-hacking', level: 'rec' },
-        ]
-      }
-    }
-  },
-  s3: {
-    title: 'Device Properties',
-    tag: 'Table III',
-    cats: {
-      's3-1': {
-        name: 'Device Identification & Geometry',
-        items: [
-          { id: 's3-1-1', label: 'NI device name, manufacturer, and model/catalogue number reported', level: 'req' },
-          { id: 's3-1-2', label: 'Number of electrodes/transducers and their geometric arrangement described', level: 'req' },
-          { id: 's3-1-3', label: 'Electrode/transducer dimensions (size, shape, area) reported', level: 'req' },
-          { id: 's3-1-4', label: 'Inter-electrode spacing or pitch reported (for arrays)', level: 'req' },
-          { id: 's3-1-5', label: 'Labelled diagram of electrode/transducer sizes and locations provided for custom or modified devices', level: 'req' },
-          { id: 's3-1-6', label: 'System architecture block diagram provided (analogous to Fig. 2 of RSNIR paper)', level: 'rec' },
-          { id: 's3-1-7', label: 'Expected and observed implant lifespans reported (for full system studies)', level: 'rec' },
-        ]
-      },
-      's3-2': {
-        name: 'Materials & Biocompatibility',
-        items: [
-          { id: 's3-2-1', label: 'Electrode/transducer substrate and coating materials specified', level: 'req' },
-          { id: 's3-2-2', label: 'Encapsulation/packaging materials and biocompatibility assessment referenced (per ISO 10993)', level: 'req' },
-          { id: 's3-2-3', label: 'Implant duration classified (sub-acute: >24h,<14d; sub-chronic: 14–28d; chronic: >28d per ISO 10993)', level: 'req' },
-          { id: 's3-2-4', label: 'MRI compatibility information reported if applicable', level: 'rec' },
-          { id: 's3-2-5', label: 'Fabrication technique reported (mechanical and electrochemical properties depend on it)', level: 'req' },
-        ]
-      },
-      's3-3': {
-        name: 'Implant Placement & Verification',
-        items: [
-          { id: 's3-3-1', label: 'Anatomical structures specified using formal vocabulary (FIPAT) or recognized atlas', level: 'req' },
-          { id: 's3-3-2', label: 'Location of each component relative to anatomical landmarks described with expected error margins', level: 'req' },
-          { id: 's3-3-3', label: 'Implantation and device positioning procedures described', level: 'req' },
-          { id: 's3-3-4', label: 'Criteria for surgical repositioning or subject exclusion stated', level: 'req' },
-          { id: 's3-3-5', label: 'Procedures to confirm device position during or after experiment described (histology, CT, etc.)', level: 'req' },
-          { id: 's3-3-6', label: 'Predicted or observed failure modes reported', level: 'rec' },
-        ]
-      },
-      's3-4': {
-        name: 'Electrode Electrical Properties',
-        items: [
-          { id: 's3-4-1', label: 'Electrode impedance magnitude and frequency reported (in equivalent in-vivo conditions)', level: 'req' },
-          { id: 's3-4-2', label: 'Electrode impedance phase reported', level: 'rec' },
-          { id: 's3-4-3', label: 'Charge injection limit (for stimulation electrodes) reported', level: 'req' },
-          { id: 's3-4-4', label: 'Electrode terminology uses unambiguous labels (E1, E2 etc.; avoid anode/cathode in biphasic contexts)', level: 'req' },
-          { id: 's3-4-5', label: '"Return" electrode used and labeled correctly for current-controlled stimuli; "reference" for recording', level: 'req' },
-          { id: 's3-4-6', label: 'Terms such as "earth," "neutral," "safety ground" avoided (patients must never be connected to earth)', level: 'req' },
-        ]
-      }
-    }
-  },
-  s4: {
-    title: 'Signal Processing',
-    tag: 'Table IV',
-    cats: {
-      's4-1': {
-        name: 'Hardware Acquisition System',
-        items: [
-          { id: 's4-1-1', label: 'Amplifier make, model, and gain (or gain range) reported', level: 'req' },
-          { id: 's4-1-2', label: 'Sampling rate of ADC reported for all digitized channels', level: 'req' },
-          { id: 's4-1-3', label: 'Bit resolution (bits/sample) of ADC reported', level: 'req' },
-          { id: 's4-1-4', label: 'Input-referred noise level (e.g., µVrms) of recording system reported', level: 'req' },
-          { id: 's4-1-5', label: 'Common-mode rejection ratio (CMRR) reported', level: 'rec' },
-          { id: 's4-1-6', label: 'Hardware signal conditioning chain described in order (amplification, filtering, ADC)', level: 'req' },
-          { id: 's4-1-7', label: 'Signal saturation during regular use (e.g., during stimulation) noted with expected duration of invalid signal', level: 'req' },
-        ]
-      },
-      's4-2': {
-        name: 'Signal Conditioning & Filtering',
-        items: [
-          { id: 's4-2-1', label: 'All filter types, order, and cutoff frequencies reported for each processing stage', level: 'req' },
-          { id: 's4-2-2', label: 'High-pass filters used for transient signals characterized by time constant (not just cutoff) to avoid artifact mimicry', level: 'req' },
-          { id: 's4-2-3', label: 'Causal vs. non-causal (e.g., filtfilt) filtering clearly distinguished and justified (non-causal can cause pre-stimulus responses)', level: 'req' },
-          { id: 's4-2-4', label: 'Artifact rejection and/or management strategies described (stimulation artifacts, motion artifacts)', level: 'req' },
-          { id: 's4-2-5', label: 'Reference signal configuration described (e.g., common average, bipolar, local field)', level: 'req' },
-          { id: 's4-2-6', label: 'All signal processing steps described in sequential order', level: 'req' },
-        ]
-      },
-      's4-3': {
-        name: 'Stimulation Waveform Parameters',
-        items: [
-          { id: 's4-3-1', label: 'Stimulation waveform shape described (monophasic, biphasic, charge-balanced, etc.)', level: 'req' },
-          { id: 's4-3-2', label: 'Phase duration(s) reported', level: 'req' },
-          { id: 's4-3-3', label: 'Amplitude (current or voltage) and compliance voltage reported', level: 'req' },
-          { id: 's4-3-4', label: 'Stimulation frequency (pulse repetition rate) reported', level: 'req' },
-          { id: 's4-3-5', label: 'Interphase gap (if any) reported', level: 'req' },
-          { id: 's4-3-6', label: 'Charge per phase and charge density calculated and reported', level: 'req' },
-          { id: 's4-3-7', label: 'Stimulation delivery mode (constant-current vs. constant-voltage) specified', level: 'req' },
-        ]
-      },
-      's4-4': {
-        name: 'Feature Extraction & Algorithms',
-        items: [
-          { id: 's4-4-1', label: 'Signal features extracted (spike rates, LFP bands, etc.) clearly defined with biophysical justification for novel approaches', level: 'req' },
-          { id: 's4-4-2', label: 'All analysis algorithms reported and referenced; public code repositories provided where feasible', level: 'req' },
-          { id: 's4-4-3', label: 'Algorithm inputs and outputs clearly specified', level: 'req' },
-          { id: 's4-4-4', label: 'Confidence interval estimates provided (e.g., bootstrap analysis of noisy inputs)', level: 'rec' },
-          { id: 's4-4-5', label: 'Closed-loop control law and parameters reported (for closed-loop NI systems)', level: 'req' },
-          { id: 's4-4-6', label: 'For novel neuromodulation approaches: mechanism of nerve activity modulation described', level: 'req' },
-        ]
-      },
-      's4-5': {
-        name: 'Medical Waveform Format (ISO 22077-2022)',
-        items: [
-          { id: 's4-5-1', label: 'Neural signal data stored or exported in an ISO 22077-compliant format (MFER), EDF+, or documented equivalent with a declared field-by-field mapping', level: 'req' },
-          { id: 's4-5-2', label: 'Waveform channel identifiers, anatomical labels, and electrode type specified in file headers per ISO 22077 channel description requirements', level: 'req' },
-          { id: 's4-5-3', label: 'Absolute timestamps encoded with sub-millisecond precision; clock synchronisation method and maximum drift bounds stated per ISO 22077', level: 'req' },
-          { id: 's4-5-4', label: 'Physical measurement units (µV, mA, etc.) and calibration/scaling factors for all channels documented in waveform metadata per ISO 22077', level: 'req' },
-          { id: 's4-5-5', label: 'Sampling frequency and ADC resolution (bits/sample) encoded in waveform file header fields as required by ISO 22077', level: 'req' },
-          { id: 's4-5-6', label: 'De-identified subject context metadata (age group, sex, clinical condition) included in waveform headers per ISO 22077 patient-information fields', level: 'rec' },
-          { id: 's4-5-7', label: 'Data provenance metadata (recording system make/model, firmware/software version, acquisition date, operator ID) included per ISO 22077 device and operator fields', level: 'req' },
-        ]
-      }
-    }
-  },
-  s5: {
-    title: 'Results & Discussion',
-    tag: 'Section III.D',
-    cats: {
-      's5-1': {
-        name: 'Data Presentation',
-        items: [
-          { id: 's5-1-1', label: 'Results of all analyses described in methods presented (including primary and secondary outcomes)', level: 'req' },
-          { id: 's5-1-2', label: 'Graphical data representation preferred over text; numerical values in figures incorporated or in supplementary materials', level: 'req' },
-          { id: 's5-1-3', label: 'Measurement variability and uncertainty quantified (standard deviations, confidence intervals)', level: 'req' },
-          { id: 's5-1-4', label: 'Inferential statistics report statistical significance (or non-significance) and effect size; normality tested for parametric methods', level: 'req' },
-          { id: 's5-1-5', label: 'NI signal quality measures (SNR, etc.) and example raw data presented', level: 'rec' },
-        ]
-      },
-      's5-2': {
-        name: 'Adverse Events & Technical Issues',
-        items: [
-          { id: 's5-2-1', label: 'All unexpected or adverse events reported (device failures, explantations, subject withdrawal, unplanned deaths)', level: 'req' },
-          { id: 's5-2-2', label: 'All observed technical issues and complications reported (broken electrodes, connections, software failures)', level: 'req' },
-          { id: 's5-2-3', label: 'Rationale provided for exclusion of any data collected within the study protocol', level: 'req' },
-          { id: 's5-2-4', label: 'Post-hoc analyses clearly identified as such', level: 'req' },
-        ]
-      },
-      's5-3': {
-        name: 'Discussion & Interpretation',
-        items: [
-          { id: 's5-3-1', label: 'Extent to which results confirm hypotheses and fulfill study objectives addressed', level: 'req' },
-          { id: 's5-3-2', label: 'Distinction between statistical and clinical/functional significance discussed, referencing effect size and minimal clinically important difference', level: 'req' },
-          { id: 's5-3-3', label: 'Fundamental novelty and significance of findings relative to state of the art addressed', level: 'req' },
-          { id: 's5-3-4', label: 'Generalizability and validity (internal, external, construct, content, face) of results to intended NI users addressed', level: 'req' },
-          { id: 's5-3-5', label: 'Key study limitations identified: confounders, measurement precision, recording stability, subject recruitment biases, withdrawal rates', level: 'req' },
-          { id: 's5-3-6', label: 'Limitations of technology/approach with respect to present and future applications discussed', level: 'req' },
-          { id: 's5-3-7', label: 'Key future challenges (usability, open questions) and comparisons to prior similar studies provided', level: 'rec' },
-        ]
-      }
-    }
-  }
-};
+    };
 
-// ============================================================
-// STATE
-// ============================================================
-let state = {}; // itemId -> 'checked' | 'na' | null
-let notes = {}; // itemId -> string
-let openNotes = {}; // itemId -> bool
+    // ============================================================
+    // STATE
+    // ============================================================
+    let state = {}; // itemId -> 'checked' | 'na' | null
+    let notes = {}; // itemId -> string
+    let openNotes = {}; // itemId -> bool
 
-function initState() {
-  Object.values(SECTIONS).forEach(sec => {
-    Object.values(sec.cats).forEach(cat => {
-      cat.items.forEach(item => {
-        if (state[item.id] === undefined) state[item.id] = null;
+    function initState() {
+      Object.values(SECTIONS).forEach(sec => {
+        Object.values(sec.cats).forEach(cat => {
+          cat.items.forEach(item => {
+            if (state[item.id] === undefined) state[item.id] = null;
+          });
+        });
       });
-    });
-  });
-}
+    }
 
-// ============================================================
-// RENDER
-// ============================================================
-function renderCategory(catId, catDef) {
-  const body = document.getElementById('body-' + catId);
-  body.innerHTML = '';
-  catDef.items.forEach(item => {
-    const st = state[item.id];
-    const div = document.createElement('div');
-    div.className = 'check-item' + (st === 'checked' ? ' checked' : '');
-    div.id = 'item-' + item.id;
+    // ============================================================
+    // RENDER
+    // ============================================================
+    function renderCategory(catId, catDef) {
+      const body = document.getElementById('body-' + catId);
+      body.innerHTML = '';
+      catDef.items.forEach(item => {
+        const st = state[item.id];
+        const div = document.createElement('div');
+        div.className = 'check-item' + (st === 'checked' ? ' checked' : '');
+        div.id = 'item-' + item.id;
 
-    const boxClass = st === 'checked' ? 'check-box checked' : st === 'na' ? 'check-box na' : 'check-box';
-    const tagClass = item.level === 'req' ? 'tag tag-req' : item.level === 'rec' ? 'tag tag-rec' : 'tag tag-opt';
-    const tagText = item.level === 'req' ? 'Required' : item.level === 'rec' ? 'Recommended' : 'Optional';
+        const boxClass = st === 'checked' ? 'check-box checked' : st === 'na' ? 'check-box na' : 'check-box';
+        const tagClass = item.level === 'req' ? 'tag tag-req' : item.level === 'rec' ? 'tag tag-rec' : 'tag tag-opt';
+        const tagText = item.level === 'req' ? 'Required' : item.level === 'rec' ? 'Recommended' : 'Optional';
 
-    div.innerHTML = `
+        div.innerHTML = `
       <div class="${boxClass}" onclick="toggleCheck('${item.id}')"></div>
       <div class="check-content">
         <div class="check-label">${item.label}</div>
@@ -1501,149 +1811,149 @@ function renderCategory(catId, catDef) {
         <button class="action-btn" onclick="toggleNote('${item.id}')">Note</button>
       </div>
     `;
-    body.appendChild(div);
+        body.appendChild(div);
 
-    // Note area
-    const noteDiv = document.createElement('div');
-    noteDiv.className = 'note-area' + (openNotes[item.id] ? ' open' : '');
-    noteDiv.id = 'note-' + item.id;
-    noteDiv.innerHTML = `<textarea class="note-input" placeholder="Add notes, references, or values..." oninput="saveNote('${item.id}', this.value)">${notes[item.id] || ''}</textarea>`;
-    body.appendChild(noteDiv);
-  });
-}
+        // Note area
+        const noteDiv = document.createElement('div');
+        noteDiv.className = 'note-area' + (openNotes[item.id] ? ' open' : '');
+        noteDiv.id = 'note-' + item.id;
+        noteDiv.innerHTML = `<textarea class="note-input" placeholder="Add notes, references, or values..." oninput="saveNote('${item.id}', this.value)">${notes[item.id] || ''}</textarea>`;
+        body.appendChild(noteDiv);
+      });
+    }
 
-function renderAll() {
-  Object.entries(SECTIONS).forEach(([secId, sec]) => {
-    Object.entries(sec.cats).forEach(([catId, cat]) => {
-      renderCategory(catId, cat);
-    });
-  });
-  updateStats();
-}
+    function renderAll() {
+      Object.entries(SECTIONS).forEach(([secId, sec]) => {
+        Object.entries(sec.cats).forEach(([catId, cat]) => {
+          renderCategory(catId, cat);
+        });
+      });
+      updateStats();
+    }
 
-function updateStats() {
-  let totalItems = 0, totalChecked = 0, totalNA = 0, totalReqPending = 0;
+    function updateStats() {
+      let totalItems = 0, totalChecked = 0, totalNA = 0, totalReqPending = 0;
 
-  Object.entries(SECTIONS).forEach(([secId, sec]) => {
-    let secTotal = 0, secDone = 0;
-    Object.entries(sec.cats).forEach(([catId, cat]) => {
-      let catTotal = cat.items.length, catDone = 0;
-      cat.items.forEach(item => {
-        totalItems++;
-        secTotal++;
-        if (state[item.id] === 'checked') { totalChecked++; catDone++; secDone++; }
-        if (state[item.id] === 'na') { totalNA++; catDone++; secDone++; }
-        if (!state[item.id] && item.level === 'req') totalReqPending++;
+      Object.entries(SECTIONS).forEach(([secId, sec]) => {
+        let secTotal = 0, secDone = 0;
+        Object.entries(sec.cats).forEach(([catId, cat]) => {
+          let catTotal = cat.items.length, catDone = 0;
+          cat.items.forEach(item => {
+            totalItems++;
+            secTotal++;
+            if (state[item.id] === 'checked') { totalChecked++; catDone++; secDone++; }
+            if (state[item.id] === 'na') { totalNA++; catDone++; secDone++; }
+            if (!state[item.id] && item.level === 'req') totalReqPending++;
+          });
+
+          // Update category stats
+          const statsEl = document.getElementById('stats-' + catId);
+          if (statsEl) statsEl.textContent = catDone + '/' + catTotal;
+        });
+
+        // Section progress
+        const pct = secTotal > 0 ? Math.round((secDone / secTotal) * 100) : 0;
+        const barEl = document.getElementById('prog-' + secId + '-bar');
+        const textEl = document.getElementById('prog-' + secId + '-text');
+        if (barEl) barEl.style.width = pct + '%';
+        if (textEl) textEl.textContent = secDone + ' / ' + secTotal;
+
+        // Nav badge
+        const badge = document.getElementById('badge-' + secId);
+        if (badge) {
+          badge.textContent = pct + '%';
+          badge.className = 'nav-badge' + (pct === 100 ? ' done' : pct > 0 ? ' partial' : '');
+        }
+
+        // Section card
+        const cardBar = document.getElementById('card-bar-' + secId);
+        const cardStats = document.getElementById('card-stats-' + secId);
+        if (cardBar) cardBar.style.width = pct + '%';
+        if (cardStats) cardStats.textContent = secDone + ' / ' + secTotal + ' complete';
       });
 
-      // Update category stats
-      const statsEl = document.getElementById('stats-' + catId);
-      if (statsEl) statsEl.textContent = catDone + '/' + catTotal;
-    });
+      const globalPct = totalItems > 0 ? Math.round((totalChecked + totalNA) / totalItems * 100) : 0;
+      document.getElementById('global-bar').style.width = globalPct + '%';
+      document.getElementById('global-pct').textContent = globalPct + '%';
+      document.getElementById('ov-checked').textContent = totalChecked;
+      document.getElementById('ov-remaining').textContent = totalReqPending;
+      document.getElementById('ov-na').textContent = totalNA;
+      document.getElementById('ov-pct').textContent = globalPct + '%';
 
-    // Section progress
-    const pct = secTotal > 0 ? Math.round((secDone / secTotal) * 100) : 0;
-    const barEl = document.getElementById('prog-' + secId + '-bar');
-    const textEl = document.getElementById('prog-' + secId + '-text');
-    if (barEl) barEl.style.width = pct + '%';
-    if (textEl) textEl.textContent = secDone + ' / ' + secTotal;
-
-    // Nav badge
-    const badge = document.getElementById('badge-' + secId);
-    if (badge) {
-      badge.textContent = pct + '%';
-      badge.className = 'nav-badge' + (pct === 100 ? ' done' : pct > 0 ? ' partial' : '');
+      const badge = document.getElementById('compliance-badge');
+      if (globalPct === 0) { badge.className = 'compliance-badge poor'; badge.textContent = '● COMPLIANCE: NOT STARTED'; }
+      else if (globalPct < 50) { badge.className = 'compliance-badge poor'; badge.textContent = '● COMPLIANCE: INSUFFICIENT (' + globalPct + '%)'; }
+      else if (globalPct < 75) { badge.className = 'compliance-badge fair'; badge.textContent = '◐ COMPLIANCE: PARTIAL (' + globalPct + '%)'; }
+      else if (globalPct < 100) { badge.className = 'compliance-badge good'; badge.textContent = '◕ COMPLIANCE: SUBSTANTIAL (' + globalPct + '%)'; }
+      else { badge.className = 'compliance-badge excellent'; badge.textContent = '● COMPLIANCE: FULL (' + globalPct + '%)'; }
     }
 
-    // Section card
-    const cardBar = document.getElementById('card-bar-' + secId);
-    const cardStats = document.getElementById('card-stats-' + secId);
-    if (cardBar) cardBar.style.width = pct + '%';
-    if (cardStats) cardStats.textContent = secDone + ' / ' + secTotal + ' complete';
-  });
-
-  const globalPct = totalItems > 0 ? Math.round((totalChecked + totalNA) / totalItems * 100) : 0;
-  document.getElementById('global-bar').style.width = globalPct + '%';
-  document.getElementById('global-pct').textContent = globalPct + '%';
-  document.getElementById('ov-checked').textContent = totalChecked;
-  document.getElementById('ov-remaining').textContent = totalReqPending;
-  document.getElementById('ov-na').textContent = totalNA;
-  document.getElementById('ov-pct').textContent = globalPct + '%';
-
-  const badge = document.getElementById('compliance-badge');
-  if (globalPct === 0) { badge.className = 'compliance-badge poor'; badge.textContent = '● COMPLIANCE: NOT STARTED'; }
-  else if (globalPct < 50) { badge.className = 'compliance-badge poor'; badge.textContent = '● COMPLIANCE: INSUFFICIENT (' + globalPct + '%)'; }
-  else if (globalPct < 75) { badge.className = 'compliance-badge fair'; badge.textContent = '◐ COMPLIANCE: PARTIAL (' + globalPct + '%)'; }
-  else if (globalPct < 100) { badge.className = 'compliance-badge good'; badge.textContent = '◕ COMPLIANCE: SUBSTANTIAL (' + globalPct + '%)'; }
-  else { badge.className = 'compliance-badge excellent'; badge.textContent = '● COMPLIANCE: FULL (' + globalPct + '%)'; }
-}
-
-// ============================================================
-// INTERACTIONS
-// ============================================================
-function toggleCheck(id) {
-  if (state[id] === 'checked') state[id] = null;
-  else { state[id] = 'checked'; }
-  const itemEl = document.getElementById('item-' + id);
-  if (itemEl) {
-    const box = itemEl.querySelector('.check-box');
-    box.className = state[id] === 'checked' ? 'check-box checked' : 'check-box';
-    itemEl.className = 'check-item' + (state[id] === 'checked' ? ' checked' : '');
-  }
-  updateStats();
-}
-
-function toggleNA(id) {
-  state[id] = state[id] === 'na' ? null : 'na';
-  const itemEl = document.getElementById('item-' + id);
-  if (itemEl) {
-    const box = itemEl.querySelector('.check-box');
-    box.className = state[id] === 'na' ? 'check-box na' : 'check-box';
-    itemEl.className = 'check-item';
-  }
-  updateStats();
-}
-
-function toggleNote(id) {
-  openNotes[id] = !openNotes[id];
-  const noteEl = document.getElementById('note-' + id);
-  if (noteEl) noteEl.className = 'note-area' + (openNotes[id] ? ' open' : '');
-}
-
-function saveNote(id, val) { notes[id] = val; }
-
-function toggleCat(catId) {
-  const el = document.getElementById('cat-' + catId);
-  el.classList.toggle('collapsed');
-}
-
-// ============================================================
-// NAVIGATION
-// ============================================================
-function navTo(sectionId) {
-  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-  document.getElementById('section-' + sectionId).classList.add('active');
-  const navItems = document.querySelectorAll('.nav-item');
-  navItems.forEach(ni => {
-    if (ni.getAttribute('onclick') && ni.getAttribute('onclick').includes("'" + sectionId + "'")) {
-      ni.classList.add('active');
+    // ============================================================
+    // INTERACTIONS
+    // ============================================================
+    function toggleCheck(id) {
+      if (state[id] === 'checked') state[id] = null;
+      else { state[id] = 'checked'; }
+      const itemEl = document.getElementById('item-' + id);
+      if (itemEl) {
+        const box = itemEl.querySelector('.check-box');
+        box.className = state[id] === 'checked' ? 'check-box checked' : 'check-box';
+        itemEl.className = 'check-item' + (state[id] === 'checked' ? ' checked' : '');
+      }
+      updateStats();
     }
-  });
-  if (sectionId === 'export') generateReport();
-}
 
-// ============================================================
-// OVERVIEW SECTION CARDS
-// ============================================================
-function buildSectionCards() {
-  const container = document.getElementById('section-cards');
-  container.innerHTML = '';
-  Object.entries(SECTIONS).forEach(([secId, sec]) => {
-    const card = document.createElement('div');
-    card.className = 'section-card';
-    card.onclick = () => navTo(secId);
-    card.innerHTML = `
+    function toggleNA(id) {
+      state[id] = state[id] === 'na' ? null : 'na';
+      const itemEl = document.getElementById('item-' + id);
+      if (itemEl) {
+        const box = itemEl.querySelector('.check-box');
+        box.className = state[id] === 'na' ? 'check-box na' : 'check-box';
+        itemEl.className = 'check-item';
+      }
+      updateStats();
+    }
+
+    function toggleNote(id) {
+      openNotes[id] = !openNotes[id];
+      const noteEl = document.getElementById('note-' + id);
+      if (noteEl) noteEl.className = 'note-area' + (openNotes[id] ? ' open' : '');
+    }
+
+    function saveNote(id, val) { notes[id] = val; }
+
+    function toggleCat(catId) {
+      const el = document.getElementById('cat-' + catId);
+      el.classList.toggle('collapsed');
+    }
+
+    // ============================================================
+    // NAVIGATION
+    // ============================================================
+    function navTo(sectionId) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.getElementById('section-' + sectionId).classList.add('active');
+      const navItems = document.querySelectorAll('.nav-item');
+      navItems.forEach(ni => {
+        if (ni.getAttribute('onclick') && ni.getAttribute('onclick').includes("'" + sectionId + "'")) {
+          ni.classList.add('active');
+        }
+      });
+      if (sectionId === 'export') generateReport();
+    }
+
+    // ============================================================
+    // OVERVIEW SECTION CARDS
+    // ============================================================
+    function buildSectionCards() {
+      const container = document.getElementById('section-cards');
+      container.innerHTML = '';
+      Object.entries(SECTIONS).forEach(([secId, sec]) => {
+        const card = document.createElement('div');
+        card.className = 'section-card';
+        card.onclick = () => navTo(secId);
+        card.innerHTML = `
       <div class="section-card-header">
         <span class="section-card-icon">${sec.tag}</span>
         <span class="section-card-name">${sec.title}</span>
@@ -1656,38 +1966,38 @@ function buildSectionCards() {
         <span>→ Open</span>
       </div>
     `;
-    container.appendChild(card);
-  });
-}
-
-// ============================================================
-// REPORT GENERATION
-// ============================================================
-function generateReport() {
-  let totalItems = 0, checkedItems = 0, naItems = 0, reqPending = [];
-  let recPending = [];
-
-  Object.entries(SECTIONS).forEach(([secId, sec]) => {
-    Object.entries(sec.cats).forEach(([catId, cat]) => {
-      cat.items.forEach(item => {
-        totalItems++;
-        if (state[item.id] === 'checked') checkedItems++;
-        else if (state[item.id] === 'na') naItems++;
-        else if (item.level === 'req') reqPending.push({ sec: sec.title, cat: cat.name, label: item.label, id: item.id });
-        else if (item.level === 'rec') recPending.push({ sec: sec.title, cat: cat.name, label: item.label, id: item.id });
+        container.appendChild(card);
       });
-    });
-  });
+    }
 
-  const pct = Math.round((checkedItems + naItems) / totalItems * 100);
-  const now = new Date().toISOString().split('T')[0];
+    // ============================================================
+    // REPORT GENERATION
+    // ============================================================
+    function generateReport() {
+      let totalItems = 0, checkedItems = 0, naItems = 0, reqPending = [];
+      let recPending = [];
 
-  const user = document.getElementById('session-user').value || '(not set)';
-  const project = document.getElementById('session-project').value || '(not set)';
-  const experiment = document.getElementById('session-experiment').value || '(not set)';
-  const runNum = document.getElementById('session-run').value || '(not set)';
+      Object.entries(SECTIONS).forEach(([secId, sec]) => {
+        Object.entries(sec.cats).forEach(([catId, cat]) => {
+          cat.items.forEach(item => {
+            totalItems++;
+            if (state[item.id] === 'checked') checkedItems++;
+            else if (state[item.id] === 'na') naItems++;
+            else if (item.level === 'req') reqPending.push({ sec: sec.title, cat: cat.name, label: item.label, id: item.id });
+            else if (item.level === 'rec') recPending.push({ sec: sec.title, cat: cat.name, label: item.label, id: item.id });
+          });
+        });
+      });
 
-  const report = `NEURAL RECORDING COMPLIANCE REPORT
+      const pct = Math.round((checkedItems + naItems) / totalItems * 100);
+      const now = new Date().toISOString().split('T')[0];
+
+      const user = document.getElementById('session-user').value || '(not set)';
+      const project = document.getElementById('session-project').value || '(not set)';
+      const experiment = document.getElementById('session-experiment').value || '(not set)';
+      const runNum = document.getElementById('session-run').value || '(not set)';
+
+      const report = `NEURAL RECORDING COMPLIANCE REPORT
 IEEE P2794 — Reporting Standard for In-Vivo Neural Interface Research
 ISO 22077-2022 — Health Informatics: Medical Waveform Format
 Eiber et al., IEEE OJEMB Vol. 2, 2021
@@ -1708,17 +2018,17 @@ STATUS: ${pct === 0 ? 'NOT STARTED' : pct < 50 ? 'INSUFFICIENT' : pct < 75 ? 'PA
 ${'─'.repeat(60)}
 SECTION BREAKDOWN
 ${Object.entries(SECTIONS).map(([secId, sec]) => {
-    let total = 0, done = 0;
-    Object.values(sec.cats).forEach(cat => {
-      cat.items.forEach(item => {
-        total++;
-        if (state[item.id]) done++;
-      });
-    });
-    const p = Math.round(done / total * 100);
-    const bar = '█'.repeat(Math.round(p / 5)) + '░'.repeat(20 - Math.round(p / 5));
-    return `  ${sec.tag.padEnd(14)} ${sec.title.padEnd(30)} ${bar} ${p}%`;
-  }).join('\n')}
+        let total = 0, done = 0;
+        Object.values(sec.cats).forEach(cat => {
+          cat.items.forEach(item => {
+            total++;
+            if (state[item.id]) done++;
+          });
+        });
+        const p = Math.round(done / total * 100);
+        const bar = '█'.repeat(Math.round(p / 5)) + '░'.repeat(20 - Math.round(p / 5));
+        return `  ${sec.tag.padEnd(14)} ${sec.title.padEnd(30)} ${bar} ${p}%`;
+      }).join('\n')}
 
 ${'─'.repeat(60)}
 OUTSTANDING REQUIRED ITEMS (${reqPending.length})
@@ -1729,95 +2039,296 @@ NOTES
 ${Object.entries(notes).filter(([k, v]) => v).map(([k, v]) => `  [${k}] ${v}`).join('\n') || '  No notes recorded.'}
 `;
 
-  document.getElementById('report-text').textContent = report;
+      document.getElementById('report-text').textContent = report;
 
-  // Missing required
-  const reqList = document.getElementById('missing-req');
-  reqList.innerHTML = reqPending.length === 0
-    ? '<li class="missing-item"><span class="missing-dot dot-rec" style="background:var(--green)"></span><span>All required items addressed ✓</span></li>'
-    : reqPending.map(r => `<li class="missing-item"><span class="missing-dot dot-req"></span><span><strong>[${r.id}]</strong> ${r.label} <em style="color:var(--text-dim)">— ${r.sec}</em></span></li>`).join('');
+      // Missing required
+      const reqList = document.getElementById('missing-req');
+      reqList.innerHTML = reqPending.length === 0
+        ? '<li class="missing-item"><span class="missing-dot dot-rec" style="background:var(--green)"></span><span>All required items addressed ✓</span></li>'
+        : reqPending.map(r => `<li class="missing-item"><span class="missing-dot dot-req"></span><span><strong>[${r.id}]</strong> ${r.label} <em style="color:var(--text-dim)">— ${r.sec}</em></span></li>`).join('');
 
-  const recList = document.getElementById('missing-rec');
-  recList.innerHTML = recPending.length === 0
-    ? '<li class="missing-item"><span class="missing-dot dot-rec" style="background:var(--green)"></span><span>All recommended items addressed ✓</span></li>'
-    : recPending.map(r => `<li class="missing-item"><span class="missing-dot dot-rec"></span><span><strong>[${r.id}]</strong> ${r.label} <em style="color:var(--text-dim)">— ${r.sec}</em></span></li>`).join('');
-}
-
-function copyReport() {
-  const text = document.getElementById('report-text').textContent;
-  navigator.clipboard.writeText(text).then(() => {
-    const btn = event.target;
-    btn.textContent = 'Copied!';
-    setTimeout(() => btn.textContent = 'Copy to Clipboard', 2000);
-  });
-}
-
-function resetAll() {
-  if (!confirm('Reset all checklist items? This cannot be undone.')) return;
-  state = {};
-  notes = {};
-  openNotes = {};
-  initState();
-  renderAll();
-}
-
-// ============================================================
-// SESSION SUBMIT — POST to Flask backend → Google Form
-// ============================================================
-async function submitSession() {
-  const btn = document.querySelector('.btn-submit');
-  const payload = {
-    user:           document.getElementById('session-user').value.trim(),
-    project:        document.getElementById('session-project').value.trim(),
-    experiment:     document.getElementById('session-experiment').value.trim(),
-    run_number:     document.getElementById('session-run').value.trim(),
-    state:          state,
-    notes:          notes,
-    compliance_pct: parseInt(document.getElementById('global-pct').textContent) || 0,
-  };
-
-  btn.textContent = '… Submitting';
-  btn.disabled = true;
-
-  try {
-    const resp = await fetch('/api/submit', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify(payload),
-    });
-    const result = await resp.json();
-    if (result.success) {
-      btn.textContent = '✓ Submitted';
-      btn.style.background = 'var(--green)';
-      setTimeout(() => {
-        btn.textContent = '↑ Submit Session';
-        btn.style.background = '';
-        btn.disabled = false;
-      }, 3000);
-    } else {
-      throw new Error(result.message || 'Server error');
+      const recList = document.getElementById('missing-rec');
+      recList.innerHTML = recPending.length === 0
+        ? '<li class="missing-item"><span class="missing-dot dot-rec" style="background:var(--green)"></span><span>All recommended items addressed ✓</span></li>'
+        : recPending.map(r => `<li class="missing-item"><span class="missing-dot dot-rec"></span><span><strong>[${r.id}]</strong> ${r.label} <em style="color:var(--text-dim)">— ${r.sec}</em></span></li>`).join('');
     }
-  } catch (err) {
-    btn.textContent = '✕ Failed';
-    btn.style.background = 'var(--red)';
-    setTimeout(() => {
-      btn.textContent = '↑ Submit Session';
-      btn.style.background = '';
-      btn.disabled = false;
-    }, 3000);
-    console.error('submitSession error:', err);
-  }
-}
 
-// ============================================================
-// INIT
-// ============================================================
-window.addEventListener('DOMContentLoaded', () => {
-  initState();
-  buildSectionCards();
-  renderAll();
-});
-</script>
+    function copyReport() {
+      const text = document.getElementById('report-text').textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = event.target;
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy to Clipboard', 2000);
+      });
+    }
+
+    function resetAll() {
+      if (!confirm('Reset all checklist items? This cannot be undone.')) return;
+      state = {};
+      notes = {};
+      openNotes = {};
+      initState();
+      renderAll();
+    }
+
+    // ============================================================
+    // AI ASSISTANT
+    // ============================================================
+    let aiOptions = { providers: [], models_by_provider: {}, default_provider: 'cloud' };
+    let aiChatMessages = []; // [{ role: 'user'|'assistant', content: string }]
+
+    function getAISessionId() {
+      const user = document.getElementById('session-user').value.trim().toLowerCase() || 'anon';
+      const project = document.getElementById('session-project').value.trim().toLowerCase() || 'project';
+      const experiment = document.getElementById('session-experiment').value.trim().toLowerCase() || 'experiment';
+      const runNum = document.getElementById('session-run').value.trim().toLowerCase() || 'run';
+      const normalize = (v) => v.replace(/[^a-z0-9_-]+/g, '-');
+      return [normalize(user), normalize(project), normalize(experiment), normalize(runNum)].join('|');
+    }
+
+    function escapeHTML(text) {
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderAIChat() {
+      const responseEl = document.getElementById('llm-response');
+      if (!aiChatMessages.length) {
+        responseEl.textContent = 'Ask a question and the assistant response will appear here.';
+        return;
+      }
+
+      responseEl.innerHTML = aiChatMessages.map(msg => {
+        const who = msg.role === 'user' ? 'User' : 'Assistant';
+        const cls = msg.role === 'user' ? 'llm-chat-user' : 'llm-chat-assistant';
+        return `<div class="llm-chat-msg ${cls}"><div class="llm-chat-meta">${who}</div><div>${escapeHTML(msg.content || '')}</div></div>`;
+      }).join('');
+      responseEl.scrollTop = responseEl.scrollHeight;
+    }
+
+    async function loadAIHistory() {
+      const statusEl = document.getElementById('llm-status');
+      const sessionId = getAISessionId();
+      try {
+        const resp = await fetch('/api/ai/history?session_id=' + encodeURIComponent(sessionId));
+        const result = await resp.json();
+        if (!resp.ok || !result.success) {
+          throw new Error(result.error || 'Failed to load AI history');
+        }
+
+        aiChatMessages = (result.messages || []).map(m => ({ role: m.role, content: m.content || '' }));
+        renderAIChat();
+        statusEl.textContent = `History loaded · ${result.count} turns · session ${sessionId}`;
+      } catch (err) {
+        aiChatMessages = [];
+        renderAIChat();
+        statusEl.textContent = 'No persisted history loaded';
+      }
+    }
+
+    async function loadAIOptions() {
+      const statusEl = document.getElementById('llm-status');
+      const providerEl = document.getElementById('llm-provider');
+      const modelEl = document.getElementById('llm-model');
+
+      statusEl.textContent = 'Loading model providers...';
+      try {
+        const resp = await fetch('/api/ai/options');
+        const result = await resp.json();
+        if (!resp.ok) throw new Error(result.error || 'Failed to load AI options');
+
+        aiOptions = result;
+        providerEl.innerHTML = '';
+        (result.providers || []).forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = p.label + (p.enabled ? '' : ' (missing API key)');
+          providerEl.appendChild(opt);
+        });
+
+        providerEl.value = result.default_provider || (result.providers && result.providers[0] && result.providers[0].id) || 'cloud';
+        onAIProviderChange();
+
+        const selectedModel = modelEl.value || '(none)';
+        statusEl.textContent = `Ready · provider ${providerEl.value} · model ${selectedModel}`;
+      } catch (err) {
+        statusEl.textContent = 'Failed to load providers/models';
+        console.error('loadAIOptions error:', err);
+      }
+    }
+
+    function onAIProviderChange() {
+      const providerEl = document.getElementById('llm-provider');
+      const modelEl = document.getElementById('llm-model');
+      const statusEl = document.getElementById('llm-status');
+
+      const provider = providerEl.value;
+      const models = (aiOptions.models_by_provider && aiOptions.models_by_provider[provider]) || [];
+
+      modelEl.innerHTML = '';
+      models.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        modelEl.appendChild(opt);
+      });
+
+      if (models.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '(no models discovered)';
+        modelEl.appendChild(opt);
+      }
+
+      statusEl.textContent = `Selected provider ${provider}`;
+    }
+
+    async function askComplianceAI() {
+      const btn = document.getElementById('llm-submit-btn');
+      const statusEl = document.getElementById('llm-status');
+      const suggestionsEl = document.getElementById('llm-suggestions');
+
+      const provider = document.getElementById('llm-provider').value;
+      const model = document.getElementById('llm-model').value;
+      const query = document.getElementById('llm-query').value.trim();
+      if (!query) {
+        renderAIChat();
+        return;
+      }
+
+      aiChatMessages.push({ role: 'user', content: query });
+      renderAIChat();
+
+      btn.disabled = true;
+      statusEl.textContent = `Querying ${provider}:${model} ...`;
+      btn.textContent = '⧆ Thinking...';
+
+      const payload = {
+        provider,
+        model,
+        session_id: getAISessionId(),
+        query,
+        state,
+        notes,
+        session: {
+          user: document.getElementById('session-user').value.trim(),
+          project: document.getElementById('session-project').value.trim(),
+          experiment: document.getElementById('session-experiment').value.trim(),
+          run_number: document.getElementById('session-run').value.trim(),
+        }
+      };
+
+      try {
+        const resp = await fetch('/api/ai/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const result = await resp.json();
+        if (!resp.ok || !result.success) {
+          throw new Error(result.error || 'AI request failed');
+        }
+
+        if (result.state) {
+          state = result.state;
+        }
+        if (result.notes) {
+          notes = result.notes;
+        }
+        renderAll();
+        aiChatMessages.push({ role: 'assistant', content: result.response || '(no response content)' });
+        renderAIChat();
+        document.getElementById('llm-query').value = '';
+
+        const events = result.tool_events || [];
+        suggestionsEl.textContent = events.length
+          ? JSON.stringify(events, null, 2)
+          : 'No tool calls executed in this response.';
+
+        statusEl.textContent = `Done · ${result.provider}:${result.model} · compliance ${result.summary && result.summary.compliance_pct !== undefined ? result.summary.compliance_pct + '%' : 'n/a'}`;
+      } catch (err) {
+        aiChatMessages.push({ role: 'assistant', content: String(err) });
+        renderAIChat();
+        statusEl.textContent = 'AI request failed';
+        console.error('askComplianceAI error:', err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⧆ Ask Compliance AI';
+      }
+    }
+
+    // ============================================================
+    // SESSION SUBMIT — POST to Flask backend → Google Form
+    // ============================================================
+    async function submitSession() {
+      const btn = document.querySelector('.btn-submit');
+      const payload = {
+        user: document.getElementById('session-user').value.trim(),
+        project: document.getElementById('session-project').value.trim(),
+        experiment: document.getElementById('session-experiment').value.trim(),
+        run_number: document.getElementById('session-run').value.trim(),
+        state: state,
+        notes: notes,
+        compliance_pct: parseInt(document.getElementById('global-pct').textContent) || 0,
+      };
+
+      btn.textContent = '… Submitting';
+      btn.disabled = true;
+
+      try {
+        const resp = await fetch('/api/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const result = await resp.json();
+        if (result.success) {
+          btn.textContent = '✓ Submitted';
+          btn.style.background = 'var(--green)';
+          setTimeout(() => {
+            btn.textContent = '↑ Submit Session';
+            btn.style.background = '';
+            btn.disabled = false;
+          }, 3000);
+        } else {
+          throw new Error(result.message || 'Server error');
+        }
+      } catch (err) {
+        btn.textContent = '✕ Failed';
+        btn.style.background = 'var(--red)';
+        setTimeout(() => {
+          btn.textContent = '↑ Submit Session';
+          btn.style.background = '';
+          btn.disabled = false;
+        }, 3000);
+        console.error('submitSession error:', err);
+      }
+    }
+
+    // ============================================================
+    // INIT
+    // ============================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      initState();
+      buildSectionCards();
+      renderAll();
+      loadAIOptions();
+      loadAIHistory();
+
+      ['session-user', 'session-project', 'session-experiment', 'session-run'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('change', loadAIHistory);
+          el.addEventListener('blur', loadAIHistory);
+        }
+      });
+    });
+  </script>
 
 </body>
+
 </html>

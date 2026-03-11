@@ -1,25 +1,21 @@
-"""
-Neural Recording Compliance Tool — Flask Backend
-================================================
-Serves the compliance checklist UI, accepts session submissions,
-forwards data to a configured Google Form, and persists sessions
-to a local JSON file (placeholder — swap for DB/cloud later).
+"""Neural Recording Compliance Tool backend.
 
-Configuration via environment variables:
-  GOOGLE_FORM_URL        Full formResponse URL of the Google Form
-  GFORM_USER_FIELD       Google Form entry ID for "user"        (e.g. entry.123456789)
-  GFORM_PROJECT_FIELD    Google Form entry ID for "project"
-  GFORM_EXPERIMENT_FIELD Google Form entry ID for "experiment"
-  GFORM_RUN_FIELD        Google Form entry ID for "run_number"
-  GFORM_DATA_FIELD       Google Form entry ID for the JSON compliance blob
+Serves the compliance UI, records sessions, and provides an AI assistant
+endpoint that supports OpenAI-compatible cloud models and local models
+through LM Studio.
 """
+
+from __future__ import annotations
 
 import json
 import os
 from datetime import datetime, timezone
+from typing import Any
 
 import requests
 from flask import Flask, jsonify, request, send_from_directory
+
+from rag_mcp_stub import ChromaMCPStub
 
 # ---------------------------------------------------------------------------
 # App setup
@@ -27,7 +23,7 @@ from flask import Flask, jsonify, request, send_from_directory
 app = Flask(__name__, static_folder=".", template_folder=".")
 
 # ---------------------------------------------------------------------------
-# Google Form configuration  (replace via env vars or edit directly)
+# Google Form configuration
 # ---------------------------------------------------------------------------
 GOOGLE_FORM_URL = os.environ.get(
     "GOOGLE_FORM_URL",
@@ -35,17 +31,115 @@ GOOGLE_FORM_URL = os.environ.get(
 )
 
 GOOGLE_FORM_FIELDS: dict[str, str] = {
-    "user":            os.environ.get("GFORM_USER_FIELD",       "entry.XXXXXXXXX"),
-    "project":         os.environ.get("GFORM_PROJECT_FIELD",    "entry.XXXXXXXXX"),
-    "experiment":      os.environ.get("GFORM_EXPERIMENT_FIELD", "entry.XXXXXXXXX"),
-    "run_number":      os.environ.get("GFORM_RUN_FIELD",        "entry.XXXXXXXXX"),
-    "compliance_data": os.environ.get("GFORM_DATA_FIELD",       "entry.XXXXXXXXX"),
+    "user": os.environ.get("GFORM_USER_FIELD", "entry.XXXXXXXXX"),
+    "project": os.environ.get("GFORM_PROJECT_FIELD", "entry.XXXXXXXXX"),
+    "experiment": os.environ.get("GFORM_EXPERIMENT_FIELD", "entry.XXXXXXXXX"),
+    "run_number": os.environ.get("GFORM_RUN_FIELD", "entry.XXXXXXXXX"),
+    "compliance_data": os.environ.get("GFORM_DATA_FIELD", "entry.XXXXXXXXX"),
 }
 
 # ---------------------------------------------------------------------------
-# Persistent storage — placeholder JSON file; swap for SQLite / Postgres etc.
+# Persistent storage (placeholder)
 # ---------------------------------------------------------------------------
 STORAGE_FILE = os.path.join(os.path.dirname(__file__), "compliance_sessions.json")
+AI_CHAT_HISTORY_FILE = os.path.join(os.path.dirname(__file__), "ai_chat_history.json")
+
+# ---------------------------------------------------------------------------
+# AI model provider configuration
+# ---------------------------------------------------------------------------
+DEFAULT_PROVIDER = os.environ.get("LLM_DEFAULT_PROVIDER", "cloud")
+
+PROVIDER_CONFIGS: dict[str, dict[str, str]] = {
+    "cloud": {
+        "label": "Cloud Frontier (OpenAI-compatible)",
+        "base_url": os.environ.get("LLM_CLOUD_BASE_URL", "https://api.openai.com/v1"),
+        "api_key": os.environ.get("LLM_CLOUD_API_KEY", ""),
+        "default_model": os.environ.get("LLM_CLOUD_MODEL", "gpt-4o-mini"),
+    },
+    "local": {
+        "label": "Local LM Studio (OpenAI-compatible)",
+        "base_url": os.environ.get("LLM_LOCAL_BASE_URL", "http://127.0.0.1:1234/v1"),
+        "api_key": os.environ.get("LLM_LOCAL_API_KEY", "lm-studio"),
+        "default_model": os.environ.get("LLM_LOCAL_MODEL", "local-model"),
+    },
+}
+
+RAG_STUB = ChromaMCPStub()
+
+TOOL_DEFINITIONS: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "checklist_set_item",
+            "description": "Set one checklist item to checked, na, or clear.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "status": {"type": "string", "enum": ["checked", "na", "clear"]},
+                    "note": {"type": "string"},
+                },
+                "required": ["id", "status"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "checklist_bulk_set",
+            "description": "Set multiple checklist items to checked, na, or clear.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "ids": {"type": "array", "items": {"type": "string"}},
+                    "status": {"type": "string", "enum": ["checked", "na", "clear"]},
+                },
+                "required": ["ids", "status"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "checklist_set_note",
+            "description": "Write or update notes for one checklist item.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "note": {"type": "string"},
+                },
+                "required": ["id", "note"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "checklist_get_summary",
+            "description": "Get checklist aggregate counts for checked, na, pending.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "rag_search_standards",
+            "description": "Retrieve standard snippets from Chroma with optional metadata filters.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string"},
+                    "top_k": {"type": "integer", "minimum": 1, "maximum": 10},
+                    "source": {"type": "string"},
+                    "chunker": {"type": "string"},
+                    "embedding_model": {"type": "string"},
+                },
+                "required": ["query"],
+            },
+        },
+    },
+]
 
 
 # ---------------------------------------------------------------------------
@@ -60,24 +154,17 @@ def index():
 
 @app.route("/api/submit", methods=["POST"])
 def submit_compliance():
-    """
-    Accept a JSON payload from the frontend containing:
-      user, project, experiment, run_number,
-      state (itemId -> 'checked' | 'na' | null),
-      notes (itemId -> string),
-      compliance_pct (int)
-    Forwards to Google Form and saves a local copy.
-    """
+    """Record one compliance session and optionally forward to Google Form."""
     data = request.get_json(force=True)
 
     session_record = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "user":        data.get("user", ""),
-        "project":     data.get("project", ""),
-        "experiment":  data.get("experiment", ""),
-        "run_number":  data.get("run_number", ""),
+        "user": data.get("user", ""),
+        "project": data.get("project", ""),
+        "experiment": data.get("experiment", ""),
+        "run_number": data.get("run_number", ""),
         "checklist_state": data.get("state", {}),
-        "notes":       data.get("notes", {}),
+        "notes": data.get("notes", {}),
         "compliance_pct": data.get("compliance_pct", 0),
     }
 
@@ -96,11 +183,7 @@ def submit_compliance():
 
 @app.route("/api/sessions", methods=["GET"])
 def get_sessions():
-    """
-    Return all saved sessions.
-    Placeholder endpoint — replace with proper DB query once persistent
-    storage backend is determined.
-    """
+    """Return all saved sessions."""
     try:
         if os.path.exists(STORAGE_FILE):
             with open(STORAGE_FILE, "r", encoding="utf-8") as fh:
@@ -126,22 +209,437 @@ def get_session(index: int):
         return jsonify({"error": str(exc)}), 500
 
 
+@app.route("/api/ai/options", methods=["GET"])
+def get_ai_options():
+    """Return available AI providers and models for dropdown selection."""
+    providers: list[dict[str, Any]] = []
+    models_by_provider: dict[str, list[str]] = {}
+
+    for provider_key, config in PROVIDER_CONFIGS.items():
+        models = _list_openai_models(config)
+        if not models:
+            models = [config["default_model"]]
+        models_by_provider[provider_key] = models
+        providers.append(
+            {
+                "id": provider_key,
+                "label": config["label"],
+                "base_url": config["base_url"],
+                "default_model": config["default_model"],
+                "enabled": bool(config["api_key"]) if provider_key == "cloud" else True,
+            }
+        )
+
+    if DEFAULT_PROVIDER not in PROVIDER_CONFIGS:
+        default_provider = "cloud"
+    else:
+        default_provider = DEFAULT_PROVIDER
+
+    return jsonify(
+        {
+            "providers": providers,
+            "models_by_provider": models_by_provider,
+            "default_provider": default_provider,
+        }
+    )
+
+
+@app.route("/api/ai/chat", methods=["POST"])
+def ai_chat():
+    """Run AI assistant with tool-calling over checklist state and notes."""
+    data = request.get_json(force=True)
+    query = (data.get("query") or "").strip()
+    if not query:
+        return jsonify({"success": False, "error": "Query is required."}), 400
+
+    provider = data.get("provider") or DEFAULT_PROVIDER
+    model = data.get("model")
+
+    if provider not in PROVIDER_CONFIGS:
+        return jsonify({"success": False, "error": f"Unknown provider: {provider}"}), 400
+
+    cfg = dict(PROVIDER_CONFIGS[provider])
+    if model:
+        cfg["default_model"] = model
+
+    if provider == "cloud" and not cfg.get("api_key"):
+        return jsonify(
+            {
+                "success": False,
+                "error": "Cloud provider is selected but LLM_CLOUD_API_KEY is not set.",
+            }
+        ), 400
+
+    tool_state = dict(data.get("state") or {})
+    tool_notes = dict(data.get("notes") or {})
+    session = data.get("session") or {}
+    session_id = _resolve_ai_session_id(data.get("session_id"), session)
+    summary = _checklist_summary(tool_state)
+    prior_history = _get_ai_chat_history(session_id)
+
+    messages: list[dict[str, Any]] = [
+        {
+            "role": "system",
+            "content": (
+                "You are an NSIR compliance assistant. Use tools to mutate checklist "
+                "state or notes when asked to check/uncheck items. Keep responses "
+                "concise and compliance-focused."
+            ),
+        },
+        *_history_to_messages(prior_history),
+        {
+            "role": "user",
+            "content": json.dumps(
+                {
+                    "query": query,
+                    "session": session,
+                    "summary": summary,
+                    "state": tool_state,
+                    "notes": tool_notes,
+                },
+                ensure_ascii=True,
+            ),
+        },
+    ]
+
+    tool_events: list[dict[str, Any]] = []
+    final_answer = ""
+
+    try:
+        for _ in range(6):
+            assistant_msg = _openai_chat_completion(cfg, messages, TOOL_DEFINITIONS)
+            tool_calls = assistant_msg.get("tool_calls") or []
+
+            if not tool_calls:
+                final_answer = assistant_msg.get("content") or "No response generated."
+                break
+
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": assistant_msg.get("content") or "",
+                    "tool_calls": tool_calls,
+                }
+            )
+
+            for call in tool_calls:
+                fn = call.get("function", {})
+                fn_name = fn.get("name", "")
+                raw_args = fn.get("arguments") or "{}"
+                call_id = call.get("id", "tool_call")
+
+                result = _execute_tool(fn_name, raw_args, tool_state, tool_notes)
+                tool_events.append({"name": fn_name, "result": result})
+
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": call_id,
+                        "name": fn_name,
+                        "content": json.dumps(result, ensure_ascii=True),
+                    }
+                )
+        else:
+            final_answer = (
+                "Tool-call loop limit reached. Partial updates may have been applied."
+            )
+
+    except Exception as exc:
+        return jsonify({"success": False, "error": str(exc)}), 500
+
+    _append_ai_chat_history(
+        session_id=session_id,
+        interaction={
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "provider": provider,
+            "model": cfg["default_model"],
+            "query": query,
+            "response": final_answer,
+            "tool_events": tool_events,
+            "summary": _checklist_summary(tool_state),
+        },
+    )
+
+    return jsonify(
+        {
+            "success": True,
+            "provider": provider,
+            "model": cfg["default_model"],
+            "chat_session_id": session_id,
+            "chat_history_count": len(prior_history) + 1,
+            "response": final_answer,
+            "state": tool_state,
+            "notes": tool_notes,
+            "summary": _checklist_summary(tool_state),
+            "tool_events": tool_events,
+        }
+    )
+
+
+@app.route("/api/ai/history", methods=["GET"])
+def get_ai_history():
+    """Return persisted AI chat history for one session."""
+    session_id = (request.args.get("session_id") or "").strip()
+    if not session_id:
+        return jsonify({"success": False, "error": "session_id is required"}), 400
+
+    interactions = _get_ai_chat_history(session_id)
+    return jsonify(
+        {
+            "success": True,
+            "session_id": session_id,
+            "count": len(interactions),
+            "interactions": interactions,
+            "messages": _history_to_messages(interactions),
+        }
+    )
+
+
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _submit_to_google_form(record: dict) -> dict:
-    """
-    POST compliance data to a Google Form response endpoint.
-    Returns a dict with status information.
+def _checklist_summary(state: dict[str, Any]) -> dict[str, int]:
+    checked = 0
+    na_count = 0
+    pending = 0
+    for value in state.values():
+        if value == "checked":
+            checked += 1
+        elif value == "na":
+            na_count += 1
+        else:
+            pending += 1
+    total = checked + na_count + pending
+    pct = round(((checked + na_count) / total) * 100) if total else 0
+    return {
+        "checked": checked,
+        "na": na_count,
+        "pending": pending,
+        "total": total,
+        "compliance_pct": pct,
+    }
 
-    Setup instructions:
-      1. Create a Google Form with fields for:
-         User, Project, Experiment, Run Number, Compliance Data (paragraph)
-      2. Get the form's "formResponse" URL from the form's source.
-      3. Identify each field's entry ID (inspect the form HTML or pre-filled URL).
-      4. Set the environment variables GOOGLE_FORM_URL, GFORM_*_FIELD accordingly.
-    """
+
+def _resolve_ai_session_id(explicit_session_id: Any, session: dict[str, Any]) -> str:
+    if explicit_session_id:
+        return str(explicit_session_id).strip()
+
+    user = str(session.get("user") or "").strip().lower()
+    project = str(session.get("project") or "").strip().lower()
+    experiment = str(session.get("experiment") or "").strip().lower()
+    run_number = str(session.get("run_number") or "").strip().lower()
+
+    parts = [user or "anon", project or "project", experiment or "experiment", run_number or "run"]
+    normalized = ["".join(ch if ch.isalnum() or ch in ("-", "_") else "-" for ch in p) for p in parts]
+    return "|".join(normalized)
+
+
+def _load_ai_chat_store() -> dict[str, list[dict[str, Any]]]:
+    try:
+        if os.path.exists(AI_CHAT_HISTORY_FILE):
+            with open(AI_CHAT_HISTORY_FILE, "r", encoding="utf-8") as fh:
+                store = json.load(fh)
+                if isinstance(store, dict):
+                    return store
+    except Exception:
+        return {}
+    return {}
+
+
+def _save_ai_chat_store(store: dict[str, list[dict[str, Any]]]) -> None:
+    with open(AI_CHAT_HISTORY_FILE, "w", encoding="utf-8") as fh:
+        json.dump(store, fh, indent=2)
+
+
+def _get_ai_chat_history(session_id: str) -> list[dict[str, Any]]:
+    store = _load_ai_chat_store()
+    history = store.get(session_id) or []
+    if isinstance(history, list):
+        return history
+    return []
+
+
+def _append_ai_chat_history(session_id: str, interaction: dict[str, Any]) -> None:
+    store = _load_ai_chat_store()
+    if session_id not in store or not isinstance(store[session_id], list):
+        store[session_id] = []
+    store[session_id].append(interaction)
+    # Keep only the latest 100 turns per session.
+    store[session_id] = store[session_id][-100:]
+    _save_ai_chat_store(store)
+
+
+def _history_to_messages(history: list[dict[str, Any]], max_turns: int = 10) -> list[dict[str, str]]:
+    turns = history[-max_turns:]
+    messages: list[dict[str, str]] = []
+    for turn in turns:
+        query = str(turn.get("query") or "").strip()
+        response = str(turn.get("response") or "").strip()
+        if query:
+            messages.append({"role": "user", "content": query})
+        if response:
+            messages.append({"role": "assistant", "content": response})
+    return messages
+
+
+def _normalize_status(status: str) -> str | None:
+    if status == "checked":
+        return "checked"
+    if status == "na":
+        return "na"
+    return None
+
+
+def _tool_checklist_set_item(
+    args: dict[str, Any], state: dict[str, Any], notes: dict[str, str]
+) -> dict[str, Any]:
+    item_id = args.get("id")
+    if not item_id or item_id not in state:
+        return {"ok": False, "error": f"Unknown checklist item id: {item_id}"}
+
+    state[item_id] = _normalize_status(args.get("status", "clear"))
+    if "note" in args:
+        notes[item_id] = str(args.get("note") or "")
+    return {"ok": True, "id": item_id, "status": state[item_id], "note": notes.get(item_id, "")}
+
+
+def _tool_checklist_bulk_set(
+    args: dict[str, Any], state: dict[str, Any], _: dict[str, str]
+) -> dict[str, Any]:
+    ids = args.get("ids") or []
+    normalized = _normalize_status(args.get("status", "clear"))
+    changed: list[str] = []
+    skipped: list[str] = []
+    for item_id in ids:
+        if item_id in state:
+            state[item_id] = normalized
+            changed.append(item_id)
+        else:
+            skipped.append(item_id)
+    return {
+        "ok": True,
+        "changed": changed,
+        "skipped_unknown_ids": skipped,
+        "status": normalized,
+    }
+
+
+def _tool_checklist_set_note(
+    args: dict[str, Any], state: dict[str, Any], notes: dict[str, str]
+) -> dict[str, Any]:
+    item_id = args.get("id")
+    if not item_id or item_id not in state:
+        return {"ok": False, "error": f"Unknown checklist item id: {item_id}"}
+    notes[item_id] = str(args.get("note") or "")
+    return {"ok": True, "id": item_id, "note": notes[item_id]}
+
+
+def _tool_checklist_get_summary(
+    _: dict[str, Any], state: dict[str, Any], __: dict[str, str]
+) -> dict[str, Any]:
+    return {"ok": True, "summary": _checklist_summary(state)}
+
+
+def _tool_rag_search(
+    args: dict[str, Any], _: dict[str, Any], __: dict[str, str]
+) -> dict[str, Any]:
+    query = str(args.get("query") or "").strip()
+    top_k = int(args.get("top_k") or 4)
+    where: dict[str, Any] = {}
+    if args.get("source"):
+        where["source"] = str(args.get("source"))
+    if args.get("chunker"):
+        where["chunker"] = str(args.get("chunker"))
+    if args.get("embedding_model"):
+        where["embedding_model"] = str(args.get("embedding_model"))
+
+    result = RAG_STUB.search(query=query, top_k=top_k, where=where or None)
+    return {
+        "ok": True,
+        "status": result.status,
+        "message": result.message,
+        "query": result.query,
+        "top_k": result.top_k,
+        "where": where,
+        "documents": result.documents,
+    }
+
+
+TOOL_EXECUTORS = {
+    "checklist_set_item": _tool_checklist_set_item,
+    "checklist_bulk_set": _tool_checklist_bulk_set,
+    "checklist_set_note": _tool_checklist_set_note,
+    "checklist_get_summary": _tool_checklist_get_summary,
+    "rag_search_standards": _tool_rag_search,
+}
+
+
+def _execute_tool(
+    fn_name: str, raw_args: str, state: dict[str, Any], notes: dict[str, str]
+) -> dict[str, Any]:
+    try:
+        args = json.loads(raw_args) if raw_args else {}
+    except json.JSONDecodeError:
+        return {"ok": False, "error": f"Invalid JSON args for tool {fn_name}"}
+
+    fn = TOOL_EXECUTORS.get(fn_name)
+    if not fn:
+        return {"ok": False, "error": f"Unknown tool: {fn_name}"}
+    return fn(args, state, notes)
+
+
+def _list_openai_models(config: dict[str, str]) -> list[str]:
+    base_url = config["base_url"].rstrip("/")
+    headers = {"Content-Type": "application/json"}
+    if config.get("api_key"):
+        headers["Authorization"] = f"Bearer {config['api_key']}"
+
+    try:
+        resp = requests.get(f"{base_url}/models", headers=headers, timeout=4)
+        if resp.ok:
+            payload = resp.json()
+            data = payload.get("data") or []
+            ids = [entry.get("id") for entry in data if entry.get("id")]
+            return sorted(set(ids))
+    except Exception:
+        return []
+    return []
+
+
+def _openai_chat_completion(
+    config: dict[str, str], messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+) -> dict[str, Any]:
+    base_url = config["base_url"].rstrip("/")
+    payload: dict[str, Any] = {
+        "model": config["default_model"],
+        "messages": messages,
+        "tools": tools,
+        "tool_choice": "auto",
+        "temperature": 0.2,
+    }
+    headers = {"Content-Type": "application/json"}
+    if config.get("api_key"):
+        headers["Authorization"] = f"Bearer {config['api_key']}"
+
+    resp = requests.post(
+        f"{base_url}/chat/completions",
+        headers=headers,
+        json=payload,
+        timeout=60,
+    )
+    if not resp.ok:
+        raise RuntimeError(f"LLM request failed ({resp.status_code}): {resp.text[:500]}")
+
+    body = resp.json()
+    choices = body.get("choices") or []
+    if not choices:
+        raise RuntimeError("LLM response had no choices")
+    return choices[0].get("message") or {}
+
+
+def _submit_to_google_form(record: dict[str, Any]) -> dict[str, Any]:
+    """POST compliance data to the configured Google Form endpoint."""
     if "YOUR_FORM_ID" in GOOGLE_FORM_URL:
         return {
             "status": "not_configured",
@@ -153,19 +651,19 @@ def _submit_to_google_form(record: dict) -> dict:
 
     compliance_blob = json.dumps(
         {
-            "timestamp":      record["timestamp"],
+            "timestamp": record["timestamp"],
             "compliance_pct": record["compliance_pct"],
-            "state":          record["checklist_state"],
-            "notes":          record["notes"],
+            "state": record["checklist_state"],
+            "notes": record["notes"],
         },
         separators=(",", ":"),
     )
 
     form_data = {
-        GOOGLE_FORM_FIELDS["user"]:            record["user"],
-        GOOGLE_FORM_FIELDS["project"]:         record["project"],
-        GOOGLE_FORM_FIELDS["experiment"]:      record["experiment"],
-        GOOGLE_FORM_FIELDS["run_number"]:      record["run_number"],
+        GOOGLE_FORM_FIELDS["user"]: record["user"],
+        GOOGLE_FORM_FIELDS["project"]: record["project"],
+        GOOGLE_FORM_FIELDS["experiment"]: record["experiment"],
+        GOOGLE_FORM_FIELDS["run_number"]: record["run_number"],
         GOOGLE_FORM_FIELDS["compliance_data"]: compliance_blob,
     }
 
@@ -178,15 +676,10 @@ def _submit_to_google_form(record: dict) -> dict:
         return {"status": "error", "message": str(exc)}
 
 
-def _save_to_local_storage(record: dict) -> dict:
-    """
-    Append the session record to a local JSON file.
-    PLACEHOLDER — replace with a proper database write once the
-    persistent storage backend is determined (SQLite, PostgreSQL,
-    Firestore, S3, etc.).
-    """
+def _save_to_local_storage(record: dict[str, Any]) -> dict[str, Any]:
+    """Append the session record to local JSON storage."""
     try:
-        sessions: list = []
+        sessions: list[dict[str, Any]] = []
         if os.path.exists(STORAGE_FILE):
             with open(STORAGE_FILE, "r", encoding="utf-8") as fh:
                 sessions = json.load(fh)

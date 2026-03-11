@@ -111,15 +111,82 @@ Replace the local JSON storage with a proper database by editing the `_save_to_l
 
 ---
 
-## 6. AI Compliance Assistant (Placeholder)
+## 6. AI Compliance Assistant (Cloud + Local LM Studio)
 
-The **AI Compliance Assistant** section in the UI is a placeholder for a RAG-limited LLM fine-tuned for neural recording standard compliance interpretation (IEEE P2794, ISO 22077-2022).
+The AI panel now supports selectable providers and models in dropdowns.
 
-To activate it:
+- **Cloud Frontier models** via OpenAI-compatible API
+- **Local models** via **LM Studio** OpenAI-compatible server
+- Tool calls for checklist actions (`check`, `uncheck/clear`, `mark N/A`, `set notes`)
+- RAG retrieval via a **Chroma MCP stub** (`rag_mcp_stub.py`) for future expansion
 
-1. Stand up a RAG-LLM endpoint (e.g. LangChain + FAISS index over IEEE P2794 / ISO 22077-2022 source text).
-2. Add a `/api/llm-query` route to `app.py` that accepts `{ "query": "...", "checklist_state": {...} }` and returns `{ "answer": "...", "citations": [...] }`.
-3. Replace the disabled button in the `#section-llm` HTML section with a live `fetch('/api/llm-query', ...)` call.
+### 6.1 Environment Variables
+
+Set these before running `python app.py`:
+
+```bash
+# Cloud provider (OpenAI-compatible)
+export LLM_CLOUD_BASE_URL="https://api.openai.com/v1"
+export LLM_CLOUD_API_KEY="<your_api_key>"
+export LLM_CLOUD_MODEL="gpt-4o-mini"
+
+# Local provider (LM Studio OpenAI-compatible server)
+export LLM_LOCAL_BASE_URL="http://127.0.0.1:1234/v1"
+export LLM_LOCAL_API_KEY="lm-studio"
+export LLM_LOCAL_MODEL="local-model"
+
+# Optional default provider selected on page load: cloud | local
+export LLM_DEFAULT_PROVIDER="cloud"
+```
+
+### 6.2 LM Studio Notes
+
+1. Start LM Studio local server mode.
+2. Ensure it is exposed at `http://127.0.0.1:1234/v1` (or update `LLM_LOCAL_BASE_URL`).
+3. Load at least one model in LM Studio so `/v1/models` returns model IDs for the UI dropdown.
+
+### 6.3 Tool Calling Compatibility
+
+Tool-calling is wired in the backend, but runtime behavior depends on the selected model:
+
+1. The selected provider/model must support OpenAI-style function/tool calling.
+2. For LM Studio, the loaded model must support tool calls through LM Studio's OpenAI-compatible chat-completions interface.
+3. If a model does not support tool calling, responses may be plain text with no `tool_calls` payload.
+
+### 6.4 Available AI Endpoints
+
+- `GET /api/ai/options` → returns providers + models for dropdown menus
+- `POST /api/ai/chat` → accepts query + current state/notes and returns:
+   - assistant response text
+   - updated checklist state and notes after tool calls
+   - tool execution events
+- `GET /api/ai/history?session_id=<id>` → returns persisted AI turns/messages for one session
+
+### 6.5 AI Chat History Persistence
+
+AI conversations are persisted in `ai_chat_history.json` (created automatically in `code/`).
+
+- History is keyed by session identity (`user|project|experiment|run_number`).
+- The UI reloads history when session fields change, enabling continuous follow-up queries.
+- The backend injects recent history into each chat completion call for multi-turn continuity.
+
+### 6.6 RAG MCP Stub
+
+`rag_mcp_stub.py` currently returns deterministic placeholder retrieval output so tool-call routing can be validated now. Replace this stub with real ChromaDB MCP retrieval later.
+
+### 6.7 Build Chroma Embeddings from PDF (Docling intelligent chunking)
+
+Use the ingestion utility to convert a PDF into Docling chunks and persist embeddings in Chroma:
+
+```bash
+cd code
+python ingest_pdf_docling_chroma.py \
+   --pdf "../<your-pdf-file>.pdf" \
+   --persist-dir ./chroma_db \
+   --collection nsir_standards
+```
+
+This creates/updates a persistent Chroma database in `code/chroma_db`.
 
 ---
 
@@ -128,9 +195,12 @@ To activate it:
 ```
 code/
 ├── rsnir-compliance-tool.html   # Frontend — single-page compliance checklist UI
-├── app.py                       # Flask backend — serves UI, handles submissions
+├── app.py                       # Flask backend — serves UI, submissions, AI tool-calling
+├── rag_mcp_stub.py              # Chroma MCP retrieval stub for future RAG integration
+├── ingest_pdf_docling_chroma.py # Docling chunking + embedding ingestion into Chroma
 ├── requirements.txt             # Python dependencies
 ├── compliance_sessions.json     # Auto-created on first submission (local storage placeholder)
+├── ai_chat_history.json         # Auto-created AI chat history by session
 └── setup.md                     # This file
 ```
 
