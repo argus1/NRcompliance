@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neural Recording Compliance Tool — IEEE P2794 | ISO 22077-2022</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0d12; --bg2:#0f1318; --bg3:#151a22;
+    --border:#1e2633; --border-bright:#2a3648;
+    --teal:#00d4b4; --teal-dim:#00a88f; --teal-glow:rgba(0,212,180,0.08);
+    --amber:#f0a832; --red:#f05a5a; --green:#5af07a;
+    --text:#c8d4e0; --text-dim:#6a7d92; --text-bright:#e8f0fa;
+    --mono:'JetBrains Mono',monospace; --sans:'DM Sans',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden;}
+  body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);pointer-events:none;z-index:1000;}
+
+  /* ── HEADER ── */
+  .header{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 2rem;position:sticky;top:0;z-index:100;}
+  .header-inner{max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:64px;gap:2rem;}
+  .logo{display:flex;align-items:center;gap:0.75rem;}
+  .logo-mark{width:32px;height:32px;border:1.5px solid var(--teal);border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;color:var(--teal);box-shadow:0 0 12px rgba(0,212,180,0.2);}
+  .logo-text{font-family:var(--mono);font-size:13px;font-weight:500;color:var(--text-bright);letter-spacing:0.02em;}
+  .logo-sub{font-size:10px;color:var(--text-dim);letter-spacing:0.1em;}
+  .header-right{display:flex;align-items:center;gap:1.5rem;}
+  .global-progress{display:flex;align-items:center;gap:0.75rem;font-family:var(--mono);font-size:11px;color:var(--text-dim);}
+  .progress-bar-wrap{width:160px;height:4px;background:var(--border);border-radius:2px;overflow:hidden;}
+  .progress-bar-fill{height:100%;background:linear-gradient(90deg,var(--teal-dim),var(--teal));border-radius:2px;transition:width 0.4s ease;box-shadow:0 0 8px rgba(0,212,180,0.4);}
+  .progress-pct{color:var(--teal);font-weight:700;min-width:36px;text-align:right;}
+  .hamburger{display:none;background:transparent;border:1px solid var(--border-bright);color:var(--text-dim);font-size:16px;padding:4px 10px;border-radius:4px;cursor:pointer;}
+
+  /* ── BUTTONS ── */
+  .btn{font-family:var(--mono);font-size:11px;font-weight:500;padding:0.45rem 1rem;border-radius:4px;cursor:pointer;transition:all 0.15s;border:none;letter-spacing:0.04em;}
+  .btn-teal{background:var(--teal);color:#000;}
+  .btn-teal:hover{background:#00f0cc;box-shadow:0 0 16px rgba(0,212,180,0.3);}
+  .btn-ghost{background:transparent;color:var(--text-dim);border:1px solid var(--border-bright);}
+  .btn-ghost:hover{color:var(--text-bright);border-color:var(--teal-dim);}
+  .btn-amber{background:rgba(240,168,50,0.15);color:var(--amber);border:1px solid rgba(240,168,50,0.3);}
+  .btn-amber:hover{background:rgba(240,168,50,0.25);}
+  .btn-sm{font-size:10px;padding:0.3rem 0.7rem;}
+
+  /* ── SESSION BAR ── */
+  .session-bar{background:var(--bg3);border-bottom:1px solid var(--border);padding:0.6rem 2rem;}
+  .session-bar-inner{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;}
+  .session-bar-label{font-family:var(--mono);font-size:9px;letter-spacing:0.15em;color:var(--teal);text-transform:uppercase;white-space:nowrap;}
+  .session-fields{display:flex;gap:1rem;flex:1;flex-wrap:wrap;}
+  .session-field{display:flex;flex-direction:column;gap:0.2rem;}
+  .session-field label{font-family:var(--mono);font-size:9px;letter-spacing:0.1em;color:var(--text-dim);text-transform:uppercase;}
+  .session-field input{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:0.3rem 0.65rem;font-family:var(--mono);font-size:11px;color:var(--text-bright);width:148px;transition:border-color 0.15s;}
+  .session-field input:focus{outline:none;border-color:var(--teal-dim);}
+  .session-field input::placeholder{color:var(--text-dim);}
+  .session-actions{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;}
+
+  /* ── LAYOUT ── */
+  .layout{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:220px 1fr;min-height:calc(100vh - 64px - 52px);}
+  .sidebar{background:var(--bg2);border-right:1px solid var(--border);padding:1.5rem 0;position:sticky;top:116px;height:calc(100vh - 116px);overflow-y:auto;}
+  .sidebar::-webkit-scrollbar{width:4px;}
+  .sidebar::-webkit-scrollbar-thumb{background:var(--border-bright);border-radius:2px;}
+  .sidebar-label{font-family:var(--mono);font-size:9px;letter-spacing:0.15em;color:var(--text-dim);text-transform:uppercase;padding:0 1.25rem 0.75rem;}
+  .nav-item{display:flex;align-items:center;gap:0.75rem;padding:0.65rem 1.25rem;cursor:pointer;transition:all 0.15s;border-left:2px solid transparent;text-decoration:none;}
+  .nav-item:hover{background:var(--teal-glow);}
+  .nav-item.active{background:var(--teal-glow);border-left-color:var(--teal);}
+  .nav-item-icon{font-family:var(--mono);font-size:10px;color:var(--text-dim);min-width:24px;}
+  .nav-item.active .nav-item-icon{color:var(--teal);}
+  .nav-item-text{font-size:12px;color:var(--text);font-weight:400;line-height:1.3;}
+  .nav-item.active .nav-item-text{color:var(--text-bright);}
+  .nav-badge{margin-left:auto;font-family:var(--mono);font-size:9px;padding:2px 5px;border-radius:3px;background:var(--bg3);color:var(--text-dim);}
+  .nav-badge.done{background:rgba(90,240,122,0.1);color:var(--green);}
+  .nav-badge.partial{background:rgba(240,168,50,0.1);color:var(--amber);}
+  .main{padding:2rem;}
+  .section{display:none;}
+  .section.active{display:block;}
+
+  /* ── SECTION HEADER ── */
+  .section-header{margin-bottom:2rem;padding-bottom:1.25rem;border-bottom:1px solid var(--border);}
+  .section-tag{font-family:var(--mono);font-size:9px;letter-spacing:0.15em;color:var(--teal);text-transform:uppercase;margin-bottom:0.4rem;}
+  .section-title{font-size:22px;font-weight:600;color:var(--text-bright);letter-spacing:-0.02em;margin-bottom:0.4rem;}
+  .section-desc{font-size:13px;color:var(--text-dim);line-height:1.6;max-width:680px;}
+  .section-progress{display:flex;align-items:center;gap:0.75rem;margin-top:1rem;font-family:var(--mono);font-size:11px;color:var(--text-dim);}
+  .section-bar-wrap{flex:1;max-width:300px;height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
+  .section-bar-fill{height:100%;background:var(--teal);border-radius:2px;transition:width 0.4s;}
+
+  /* ── CATEGORY ── */
+  .category{margin-bottom:2rem;background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+  .category-header{display:flex;align-items:center;gap:0.75rem;padding:1rem 1.25rem;background:var(--bg3);border-bottom:1px solid var(--border);cursor:pointer;user-select:none;}
+  .category-header:hover{background:rgba(30,38,51,0.8);}
+  .category-num{font-family:var(--mono);font-size:10px;color:var(--teal);background:var(--teal-glow);border:1px solid rgba(0,212,180,0.2);padding:2px 6px;border-radius:3px;}
+  .category-name{font-size:13px;font-weight:600;color:var(--text-bright);flex:1;}
+  .category-stats{font-family:var(--mono);font-size:10px;color:var(--text-dim);}
+  .category-toggle{font-size:10px;color:var(--text-dim);transition:transform 0.2s;}
+  .category.collapsed .category-toggle{transform:rotate(-90deg);}
+  .category-body{padding:0.5rem 0;}
+  .category.collapsed .category-body{display:none;}
+
+  /* ── CHECK ITEMS ── */
+  .check-item{display:grid;grid-template-columns:44px 1fr auto;align-items:start;padding:0.75rem 1.25rem;gap:0.75rem;border-bottom:1px solid rgba(30,38,51,0.6);transition:background 0.1s;}
+  .check-item:last-child{border-bottom:none;}
+  .check-item:hover{background:var(--teal-glow);}
+  .check-box{width:20px;height:20px;border:1.5px solid var(--border-bright);border-radius:4px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;flex-shrink:0;margin-top:1px;}
+  .check-box:hover{border-color:var(--teal-dim);background:var(--teal-glow);}
+  .check-box.checked{background:var(--teal);border-color:var(--teal);box-shadow:0 0 8px rgba(0,212,180,0.3);}
+  .check-box.checked::after{content:'✓';font-size:11px;color:#000;font-weight:700;}
+  .check-box.na{background:rgba(106,125,146,0.2);border-color:var(--text-dim);}
+  .check-box.na::after{content:'—';font-size:11px;color:var(--text-dim);font-weight:500;}
+  /* auto state — PDF-detected, needs confirmation */
+  .check-box.auto{background:rgba(240,168,50,0.15);border-color:var(--amber);box-shadow:0 0 6px rgba(240,168,50,0.2);}
+  .check-box.auto::after{content:'~';font-size:13px;color:var(--amber);font-weight:700;line-height:1;}
+  .check-item.auto-detected .check-label{color:var(--amber);}
+  .auto-badge{font-family:var(--mono);font-size:9px;color:var(--amber);background:rgba(240,168,50,0.1);border:1px solid rgba(240,168,50,0.25);padding:1px 5px;border-radius:3px;}
+  .check-content{min-width:0;}
+  .check-label{font-size:13px;color:var(--text);line-height:1.5;margin-bottom:0.2rem;}
+  .check-item.checked .check-label{color:var(--text-dim);}
+  .check-meta{font-family:var(--mono);font-size:10px;color:var(--text-dim);display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-top:0.2rem;}
+  .tag{padding:1px 6px;border-radius:3px;font-size:9px;letter-spacing:0.05em;text-transform:uppercase;font-weight:500;}
+  .tag-req{background:rgba(240,90,90,0.15);color:var(--red);border:1px solid rgba(240,90,90,0.25);}
+  .tag-rec{background:rgba(240,168,50,0.12);color:var(--amber);border:1px solid rgba(240,168,50,0.2);}
+  .tag-opt{background:rgba(106,125,146,0.15);color:var(--text-dim);border:1px solid var(--border);}
+  .check-hint{font-size:11px;color:var(--text-dim);line-height:1.4;margin-top:0.35rem;border-left:2px solid var(--border-bright);padding-left:0.5rem;display:none;}
+  .check-hint.open{display:block;}
+  .check-actions{display:flex;gap:0.4rem;flex-shrink:0;padding-top:1px;flex-wrap:wrap;justify-content:flex-end;}
+  .action-btn{font-family:var(--mono);font-size:9px;padding:2px 6px;border-radius:3px;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text-dim);transition:all 0.12s;letter-spacing:0.04em;}
+  .action-btn:hover{border-color:var(--teal-dim);color:var(--teal);}
+  .action-btn.active{border-color:var(--amber);color:var(--amber);background:rgba(240,168,50,0.08);}
+
+  /* ── NOTES ── */
+  .note-area{display:none;padding:0.5rem 0 0.75rem 44px;padding-right:1.25rem;}
+  .note-area.open{display:block;}
+  .note-input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:0.5rem 0.75rem;font-family:var(--mono);font-size:11px;color:var(--text);resize:vertical;min-height:56px;transition:border-color 0.15s;}
+  .note-input:focus{outline:none;border-color:var(--teal-dim);}
+  .note-input::placeholder{color:var(--text-dim);}
+
+  /* ── OVERVIEW ── */
+  .overview-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:2rem;}
+  .stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:1.25rem;}
+  .stat-value{font-family:var(--mono);font-size:32px;font-weight:700;line-height:1;margin-bottom:0.35rem;}
+  .stat-value.teal{color:var(--teal);}
+  .stat-value.amber{color:var(--amber);}
+  .stat-value.red{color:var(--red);}
+  .stat-value.dim{color:var(--text-dim);}
+  .stat-label{font-size:12px;color:var(--text-dim);}
+  .stat-hint{font-family:var(--mono);font-size:9px;color:var(--text-dim);margin-top:0.25rem;opacity:0.7;}
+  .compliance-badge{display:inline-flex;align-items:center;gap:0.5rem;padding:0.5rem 1rem;border-radius:6px;font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:0.05em;margin-bottom:2rem;}
+  .compliance-badge.poor{background:rgba(240,90,90,0.1);color:var(--red);border:1px solid rgba(240,90,90,0.3);}
+  .compliance-badge.fair{background:rgba(240,168,50,0.1);color:var(--amber);border:1px solid rgba(240,168,50,0.3);}
+  .compliance-badge.good{background:rgba(0,212,180,0.08);color:var(--teal);border:1px solid rgba(0,212,180,0.3);}
+  .compliance-badge.excellent{background:rgba(90,240,122,0.08);color:var(--green);border:1px solid rgba(90,240,122,0.3);}
+  .section-summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;}
+  .section-card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:1.25rem;cursor:pointer;transition:all 0.15s;}
+  .section-card:hover{border-color:var(--teal-dim);background:var(--teal-glow);}
+  .section-card-header{display:flex;align-items:center;gap:0.75rem;margin-bottom:1rem;}
+  .section-card-icon{font-family:var(--mono);font-size:10px;color:var(--teal);background:var(--teal-glow);border:1px solid rgba(0,212,180,0.2);padding:3px 8px;border-radius:4px;}
+  .section-card-name{font-size:14px;font-weight:600;color:var(--text-bright);}
+  .section-card-bar{height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:0.5rem;}
+  .section-card-fill{height:100%;background:linear-gradient(90deg,var(--teal-dim),var(--teal));border-radius:2px;box-shadow:0 0 6px rgba(0,212,180,0.3);}
+  .section-card-stats{font-family:var(--mono);font-size:10px;color:var(--text-dim);display:flex;justify-content:space-between;}
+
+  /* ── PDF UPLOAD ── */
+  .pdf-upload-label{display:inline-flex;align-items:center;gap:0.5rem;font-family:var(--mono);font-size:9px;color:var(--teal);text-transform:uppercase;letter-spacing:0.1em;cursor:pointer;border:1px dashed var(--teal-dim);border-radius:4px;padding:4px 10px;transition:all 0.15s;}
+  .pdf-upload-label:hover{background:var(--teal-glow);}
+  .pdf-filename{font-family:var(--mono);font-size:9px;color:var(--text-dim);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+  /* ── REPORT / EXPORT ── */
+  .report-box{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:1.5rem;margin-bottom:1.5rem;}
+  .report-box h3{font-size:14px;font-weight:600;color:var(--text-bright);margin-bottom:0.75rem;}
+  .report-content{font-family:var(--mono);font-size:11px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:1rem;white-space:pre-wrap;line-height:1.7;max-height:400px;overflow-y:auto;}
+  .report-content::-webkit-scrollbar{width:4px;}
+  .report-content::-webkit-scrollbar-thumb{background:var(--border-bright);border-radius:2px;}
+  .missing-list{list-style:none;}
+  .missing-item{display:flex;align-items:flex-start;gap:0.75rem;padding:0.6rem 0;border-bottom:1px solid var(--border);font-size:12px;}
+  .missing-item:last-child{border-bottom:none;}
+  .missing-dot{width:6px;height:6px;border-radius:50%;margin-top:5px;flex-shrink:0;}
+  .dot-req{background:var(--red);}
+  .dot-rec{background:var(--amber);}
+  .export-actions{display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:1rem;}
+
+  /* ── AI ASSISTANT ── */
+  .llm-panel{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:1.5rem;margin-bottom:1.5rem;}
+  .llm-badge{display:inline-flex;align-items:center;gap:0.4rem;font-family:var(--mono);font-size:9px;letter-spacing:0.1em;padding:2px 8px;border-radius:3px;background:rgba(240,168,50,0.12);color:var(--amber);border:1px solid rgba(240,168,50,0.2);margin-bottom:1rem;}
+  .llm-textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:0.75rem 1rem;font-family:var(--mono);font-size:12px;color:var(--text);resize:vertical;min-height:140px;line-height:1.7;transition:border-color 0.15s;}
+  .llm-textarea:focus{outline:none;border-color:var(--teal-dim);}
+  .llm-textarea::placeholder{color:var(--text-dim);opacity:0.7;}
+  .llm-response{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:0.75rem 1rem;font-family:var(--mono);font-size:11px;color:var(--text-dim);min-height:80px;line-height:1.7;max-height:360px;overflow-y:auto;}
+  .llm-chat-msg{border:1px solid var(--border);border-radius:6px;padding:0.55rem 0.7rem;margin-bottom:0.6rem;white-space:pre-wrap;word-break:break-word;}
+  .llm-chat-user{background:rgba(0,212,180,0.07);border-color:rgba(0,212,180,0.2);color:var(--text-bright);}
+  .llm-chat-assistant{background:rgba(255,255,255,0.02);color:var(--text);}
+  .llm-chat-meta{font-family:var(--mono);font-size:10px;color:var(--text-dim);margin-bottom:0.25rem;}
+
+  /* ── RESOURCES ── */
+  .resources-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:2rem;}
+  .resource-card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:1.25rem;}
+  .resource-card-title{font-size:13px;font-weight:600;color:var(--text-bright);margin-bottom:0.35rem;}
+  .resource-card-desc{font-size:12px;color:var(--text-dim);line-height:1.5;margin-bottom:0.75rem;}
+  .resource-links{display:flex;flex-wrap:wrap;gap:0.5rem;}
+  .resource-link{display:inline-flex;align-items:center;gap:0.4rem;font-family:var(--mono);font-size:10px;color:var(--teal);text-decoration:none;border:1px solid rgba(0,212,180,0.2);padding:3px 8px;border-radius:3px;transition:all 0.15s;}
+  .resource-link:hover{background:var(--teal-glow);border-color:var(--teal);}
+
+  /* ── TOAST ── */
+  #toast-container{position:fixed;bottom:36px;right:2rem;display:flex;flex-direction:column;gap:0.5rem;z-index:9999;}
+  .toast{font-family:var(--mono);font-size:11px;padding:0.6rem 1rem;border-radius:6px;animation:slideIn 0.2s ease;max-width:320px;}
+  .toast-success{background:rgba(90,240,122,0.15);color:var(--green);border:1px solid rgba(90,240,122,0.35);}
+  .toast-error{background:rgba(240,90,90,0.15);color:var(--red);border:1px solid rgba(240,90,90,0.35);}
+  .toast-info{background:rgba(0,212,180,0.1);color:var(--teal);border:1px solid rgba(0,212,180,0.25);}
+  .toast-warn{background:rgba(240,168,50,0.12);color:var(--amber);border:1px solid rgba(240,168,50,0.3);}
+  @keyframes slideIn{from{opacity:0;transform:translateX(20px);}to{opacity:1;transform:translateX(0);}}
+
+  /* ── LOADING ── */
+  #loading-overlay{display:none;position:fixed;inset:0;background:rgba(10,13,18,0.85);z-index:5000;align-items:center;justify-content:center;flex-direction:column;gap:1rem;}
+  #loading-overlay.active{display:flex;}
+  .spinner{width:32px;height:32px;border:2px solid var(--border-bright);border-top-color:var(--teal);border-radius:50%;animation:spin 0.8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .loading-text{font-family:var(--mono);font-size:12px;color:var(--teal);}
+
+  /* ── FOOTER ── */
+  .footer-strip{position:fixed;bottom:0;left:0;right:0;height:28px;background:var(--bg2);border-top:1px solid var(--border);display:flex;align-items:center;padding:0 2rem;font-family:var(--mono);font-size:9px;color:var(--text-dim);letter-spacing:0.08em;z-index:50;gap:2rem;}
+  .footer-strip span{opacity:0.6;}
+  .footer-teal{color:var(--teal);opacity:1!important;}
+  .footer-save{margin-left:auto;opacity:0.8!important;color:var(--green)!important;}
+
+  /* ── MOBILE ── */
+  @media(max-width:900px){
+    .layout{grid-template-columns:1fr;}
+    .sidebar{display:none;position:fixed;top:0;left:0;bottom:0;width:240px;z-index:200;height:100vh;}
+    .sidebar.open{display:flex;flex-direction:column;}
+    .sidebar-close{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.25rem;border-bottom:1px solid var(--border);}
+    .sidebar-close-btn{background:transparent;border:none;color:var(--text-dim);font-size:16px;cursor:pointer;}
+    .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:199;}
+    .sidebar-overlay.open{display:block;}
+    .hamburger{display:flex;}
+    .overview-grid{grid-template-columns:1fr 1fr;}
+    .section-summary-grid{grid-template-columns:1fr;}
+    .resources-grid{grid-template-columns:1fr;}
+    .global-progress{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div id="loading-overlay">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loading-text">Processing…</div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<!-- MOBILE SIDEBAR OVERLAY -->
+<div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-mark">NI</div>
+      <div>
+        <div class="logo-text">Neural Recording Compliance Tool</div>
+        <div class="logo-sub">IEEE P2794 • ISO 22077-2022 • Neural Interfaces</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="global-progress">
+        <span>Overall</span>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill" id="global-bar" style="width:0%"></div></div>
+        <span class="progress-pct" id="global-pct">0%</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="resetAll()">↺ Reset</button>
+      <button class="btn btn-teal btn-sm" onclick="navTo('export')">Export Report</button>
+      <button class="hamburger" onclick="openSidebar()">☰</button>
+    </div>
+  </div>
+</header>
+
+<!-- SESSION BAR -->
+<div class="session-bar">
+  <div class="session-bar-inner">
+    <div class="session-bar-label">Session</div>
+    <div class="session-fields">
+      <div class="session-field">
+        <label for="session-user">Author</label>
+        <input type="text" id="session-user" placeholder="researcher name" oninput="saveMeta()">
+      </div>
+      <div class="session-field">
+        <label for="session-project">Project</label>
+        <input type="text" id="session-project" placeholder="project ID" oninput="saveMeta()">
+      </div>
+      <div class="session-field">
+        <label for="session-experiment">Experiment</label>
+        <input type="text" id="session-experiment" placeholder="experiment name" oninput="saveMeta()">
+      </div>
+      <div class="session-field">
+        <label for="session-run">Run #</label>
+        <input type="text" id="session-run" placeholder="001" style="width:72px" oninput="saveMeta()">
+      </div>
+    </div>
+    <div class="session-actions">
+      <label class="pdf-upload-label" title="Scan paper PDF to auto-detect reported items">
+        ↑ Scan PDF
+        <input type="file" id="pdfUpload" accept="application/pdf" style="display:none">
+      </label>
+      <span class="pdf-filename" id="pdf-filename">No file</span>
+      <button class="btn btn-ghost btn-sm" onclick="exportJSON()">⬇ Save</button>
+      <label class="btn btn-ghost btn-sm" style="cursor:pointer">
+        ⬆ Load
+        <input type="file" id="sessionUpload" accept=".json" style="display:none" onchange="importJSON(event)">
+      </label>
+      <button class="btn btn-teal btn-sm" onclick="submitSession()">↑ Submit</button>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-close">
+      <span style="font-family:var(--mono);font-size:11px;color:var(--text-dim)">NAVIGATION</span>
+      <button class="sidebar-close-btn" onclick="closeSidebar()">✕</button>
+    </div>
+    <div class="sidebar-label" style="margin-top:0.5rem">Checklist</div>
+    <a class="nav-item active" onclick="navTo('overview')"><span class="nav-item-icon">◈</span><span class="nav-item-text">Overview</span></a>
+    <a class="nav-item" onclick="navTo('s1')"><span class="nav-item-icon">I.</span><span class="nav-item-text">Study Aims & Context</span><span class="nav-badge" id="badge-s1">—</span></a>
+    <a class="nav-item" onclick="navTo('s2')"><span class="nav-item-icon">II.</span><span class="nav-item-text">Experimental Design</span><span class="nav-badge" id="badge-s2">—</span></a>
+    <a class="nav-item" onclick="navTo('s3')"><span class="nav-item-icon">III.</span><span class="nav-item-text">Device Properties</span><span class="nav-badge" id="badge-s3">—</span></a>
+    <a class="nav-item" onclick="navTo('s4')"><span class="nav-item-icon">IV.</span><span class="nav-item-text">Signal Processing</span><span class="nav-badge" id="badge-s4">—</span></a>
+    <a class="nav-item" onclick="navTo('s5')"><span class="nav-item-icon">V.</span><span class="nav-item-text">Results & Discussion</span><span class="nav-badge" id="badge-s5">—</span></a>
+    <div class="sidebar-label" style="margin-top:1rem">Tools</div>
+    <a class="nav-item" onclick="navTo('llm')">
+      <span class="nav-item-icon">⧆</span>
+      <span class="nav-item-text">AI Assistant</span>
+      <span class="nav-badge" style="background:rgba(240,168,50,0.1);color:var(--amber);border:1px solid rgba(240,168,50,0.2)">β</span>
+    </a>
+    <a class="nav-item" onclick="navTo('resources')"><span class="nav-item-icon">⊕</span><span class="nav-item-text">Resources</span></a>
+    <a class="nav-item" onclick="navTo('export')"><span class="nav-item-icon">↗</span><span class="nav-item-text">Export Report</span></a>
+  </nav>
+
+  <main class="main">
+
+    <!-- OVERVIEW -->
+    <div class="section active" id="section-overview">
+      <div class="section-header">
+        <div class="section-tag">Dashboard</div>
+        <div class="section-title">Neural Recording Compliance Overview</div>
+        <div class="section-desc">Reporting Standard for in-vivo Neural Interface Research (IEEE P2794) and Medical Waveform Format Standard (ISO 22077-2022). Track your study's compliance with minimum reporting requirements for implantable neural interfaces and interoperable neural waveform data.</div>
+      </div>
+      <div class="overview-grid">
+        <div class="stat-card"><div class="stat-value teal" id="ov-checked">0</div><div class="stat-label">Confirmed items</div><div class="stat-hint">Manually verified</div></div>
+        <div class="stat-card"><div class="stat-value amber" id="ov-auto">0</div><div class="stat-label">Auto-detected</div><div class="stat-hint">Click ~ to confirm</div></div>
+        <div class="stat-card"><div class="stat-value dim" id="ov-na">0</div><div class="stat-label">Marked N/A</div><div class="stat-hint">Not applicable</div></div>
+        <div class="stat-card"><div class="stat-value red" id="ov-remaining">0</div><div class="stat-label">Required pending</div><div class="stat-hint">Must be addressed</div></div>
+      </div>
+      <div id="compliance-badge" class="compliance-badge poor">● COMPLIANCE: NOT STARTED</div>
+      <div class="section-summary-grid" id="section-cards"></div>
+    </div>
+
+    <!-- S1 -->
+    <div class="section" id="section-s1">
+      <div class="section-header"><div class="section-tag">Table I — IEEE P2794</div><div class="section-title">Study Aims & Context</div><div class="section-desc">Background, rationale, NI system type, neuroanatomical targets, and developmental stage.</div><div class="section-progress"><span id="prog-s1-text">0/0</span><div class="section-bar-wrap"><div class="section-bar-fill" id="prog-s1-bar" style="width:0%"></div></div></div></div>
+      <div class="category" id="cat-s1-1"><div class="category-header" onclick="toggleCat('s1-1')"><span class="category-num">A</span><span class="category-name">Publication Metadata</span><span class="category-stats" id="stats-s1-1">0/3</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s1-1"></div></div>
+      <div class="category" id="cat-s1-2"><div class="category-header" onclick="toggleCat('s1-2')"><span class="category-num">B</span><span class="category-name">Scientific Context & Rationale</span><span class="category-stats" id="stats-s1-2">0/5</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s1-2"></div></div>
+      <div class="category" id="cat-s1-3"><div class="category-header" onclick="toggleCat('s1-3')"><span class="category-num">C</span><span class="category-name">NI System Classification</span><span class="category-stats" id="stats-s1-3">0/5</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s1-3"></div></div>
+    </div>
+
+    <!-- S2 -->
+    <div class="section" id="section-s2">
+      <div class="section-header"><div class="section-tag">Table II — IEEE P2794</div><div class="section-title">Experimental Design & Outcome Measures</div><div class="section-desc">Study design taxonomy, subject characterization, intervention protocols, and statistical analysis reporting per EQUATOR guidelines.</div><div class="section-progress"><span id="prog-s2-text">0/0</span><div class="section-bar-wrap"><div class="section-bar-fill" id="prog-s2-bar" style="width:0%"></div></div></div></div>
+      <div class="category" id="cat-s2-1"><div class="category-header" onclick="toggleCat('s2-1')"><span class="category-num">A</span><span class="category-name">Study Design & Ethics</span><span class="category-stats" id="stats-s2-1">0/6</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s2-1"></div></div>
+      <div class="category" id="cat-s2-2"><div class="category-header" onclick="toggleCat('s2-2')"><span class="category-num">B</span><span class="category-name">Subject Characterization</span><span class="category-stats" id="stats-s2-2">0/7</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s2-2"></div></div>
+      <div class="category" id="cat-s2-3"><div class="category-header" onclick="toggleCat('s2-3')"><span class="category-num">C</span><span class="category-name">Intervention & Protocol Description</span><span class="category-stats" id="stats-s2-3">0/6</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s2-3"></div></div>
+      <div class="category" id="cat-s2-4"><div class="category-header" onclick="toggleCat('s2-4')"><span class="category-num">D</span><span class="category-name">Outcome Measures & Statistics</span><span class="category-stats" id="stats-s2-4">0/7</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s2-4"></div></div>
+    </div>
+
+    <!-- S3 -->
+    <div class="section" id="section-s3">
+      <div class="section-header"><div class="section-tag">Table III — IEEE P2794</div><div class="section-title">Neural Interface Physical Device Properties</div><div class="section-desc">Electrode characteristics, implant geometry, materials, biocompatibility, placement, and system architecture.</div><div class="section-progress"><span id="prog-s3-text">0/0</span><div class="section-bar-wrap"><div class="section-bar-fill" id="prog-s3-bar" style="width:0%"></div></div></div></div>
+      <div class="category" id="cat-s3-1"><div class="category-header" onclick="toggleCat('s3-1')"><span class="category-num">A</span><span class="category-name">Device Identification & Geometry</span><span class="category-stats" id="stats-s3-1">0/7</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s3-1"></div></div>
+      <div class="category" id="cat-s3-2"><div class="category-header" onclick="toggleCat('s3-2')"><span class="category-num">B</span><span class="category-name">Materials & Biocompatibility</span><span class="category-stats" id="stats-s3-2">0/5</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s3-2"></div></div>
+      <div class="category" id="cat-s3-3"><div class="category-header" onclick="toggleCat('s3-3')"><span class="category-num">C</span><span class="category-name">Implant Placement & Verification</span><span class="category-stats" id="stats-s3-3">0/6</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s3-3"></div></div>
+      <div class="category" id="cat-s3-4"><div class="category-header" onclick="toggleCat('s3-4')"><span class="category-num">D</span><span class="category-name">Electrode Electrical Properties</span><span class="category-stats" id="stats-s3-4">0/6</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s3-4"></div></div>
+    </div>
+
+    <!-- S4 -->
+    <div class="section" id="section-s4">
+      <div class="section-header"><div class="section-tag">Table IV — IEEE P2794 / ISO 22077-2022</div><div class="section-title">Signal Acquisition & Processing Properties</div><div class="section-desc">Hardware signal conditioning, digitization, filtering, artifact management, algorithm reporting, and medical waveform data format compliance per ISO 22077-2022.</div><div class="section-progress"><span id="prog-s4-text">0/0</span><div class="section-bar-wrap"><div class="section-bar-fill" id="prog-s4-bar" style="width:0%"></div></div></div></div>
+      <div class="category" id="cat-s4-1"><div class="category-header" onclick="toggleCat('s4-1')"><span class="category-num">A</span><span class="category-name">Hardware Acquisition System</span><span class="category-stats" id="stats-s4-1">0/7</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s4-1"></div></div>
+      <div class="category" id="cat-s4-2"><div class="category-header" onclick="toggleCat('s4-2')"><span class="category-num">B</span><span class="category-name">Signal Conditioning & Filtering</span><span class="category-stats" id="stats-s4-2">0/6</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s4-2"></div></div>
+      <div class="category" id="cat-s4-3"><div class="category-header" onclick="toggleCat('s4-3')"><span class="category-num">C</span><span class="category-name">Stimulation Waveform Parameters</span><span class="category-stats" id="stats-s4-3">0/7</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s4-3"></div></div>
+      <div class="category" id="cat-s4-4"><div class="category-header" onclick="toggleCat('s4-4')"><span class="category-num">D</span><span class="category-name">Feature Extraction & Algorithms</span><span class="category-stats" id="stats-s4-4">0/6</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s4-4"></div></div>
+      <div class="category" id="cat-s4-5"><div class="category-header" onclick="toggleCat('s4-5')"><span class="category-num">E</span><span class="category-name">Medical Waveform Format (ISO 22077-2022)</span><span class="category-stats" id="stats-s4-5">0/7</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s4-5"></div></div>
+    </div>
+
+    <!-- S5 -->
+    <div class="section" id="section-s5">
+      <div class="section-header"><div class="section-tag">Section III.D — IEEE P2794</div><div class="section-title">Results & Discussion Reporting</div><div class="section-desc">Presentation of outcomes, adverse events, statistical reporting, and discussion of generalizability, limitations, and clinical significance.</div><div class="section-progress"><span id="prog-s5-text">0/0</span><div class="section-bar-wrap"><div class="section-bar-fill" id="prog-s5-bar" style="width:0%"></div></div></div></div>
+      <div class="category" id="cat-s5-1"><div class="category-header" onclick="toggleCat('s5-1')"><span class="category-num">A</span><span class="category-name">Data Presentation</span><span class="category-stats" id="stats-s5-1">0/5</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s5-1"></div></div>
+      <div class="category" id="cat-s5-2"><div class="category-header" onclick="toggleCat('s5-2')"><span class="category-num">B</span><span class="category-name">Adverse Events & Technical Issues</span><span class="category-stats" id="stats-s5-2">0/4</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s5-2"></div></div>
+      <div class="category" id="cat-s5-3"><div class="category-header" onclick="toggleCat('s5-3')"><span class="category-num">C</span><span class="category-name">Discussion & Interpretation</span><span class="category-stats" id="stats-s5-3">0/7</span><span class="category-toggle">▾</span></div><div class="category-body" id="body-s5-3"></div></div>
+    </div>
+
+    <!-- AI ASSISTANT -->
+    <div class="section" id="section-llm">
+      <div class="section-header">
+        <div class="section-tag">AI Assistant — β</div>
+        <div class="section-title">AI Compliance Assistant</div>
+        <div class="section-desc">Natural language compliance queries with selectable cloud and local LM Studio models. The assistant can update checklist state and notes via backend tool calls, and searches ingested standards via ChromaDB RAG.</div>
+      </div>
+      <div class="llm-panel">
+        <div class="llm-badge">⧆ MODEL + TOOLCALL MODE</div>
+        <p style="font-size:13px;color:var(--text);margin-bottom:1.25rem;line-height:1.65;">Select a provider and model, then ask compliance questions or request checklist updates. Requires Flask backend (<code style="font-family:var(--mono);color:var(--teal)">python app.py</code>).</p>
+        <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.75rem;align-items:flex-end;">
+          <label style="display:flex;flex-direction:column;gap:0.35rem;font-size:12px;color:var(--text-bright);min-width:260px;">
+            Provider
+            <select id="llm-provider" class="llm-textarea" style="min-height:44px;padding:0.5rem 0.65rem;" onchange="onAIProviderChange()"></select>
+          </label>
+          <label style="display:flex;flex-direction:column;gap:0.35rem;font-size:12px;color:var(--text-bright);min-width:260px;">
+            Model
+            <select id="llm-model" class="llm-textarea" style="min-height:44px;padding:0.5rem 0.65rem;"></select>
+          </label>
+          <button class="btn btn-ghost" onclick="loadAIOptions()">↻ Refresh</button>
+        </div>
+        <div style="margin-bottom:0.5rem;font-size:12px;font-weight:600;color:var(--text-bright);">Query</div>
+        <textarea class="llm-textarea" id="llm-query" placeholder="Examples:
+• What does IEEE P2794 require for electrode impedance reporting?
+• How should I document sampling frequency for both P2794 and ISO 22077?
+• Which items are required vs recommended for a chronic animal study?
+• Mark all stimulation waveform items as N/A — this is a recording-only study."></textarea>
+        <div style="display:flex;gap:0.75rem;margin-top:0.75rem;align-items:center;flex-wrap:wrap;">
+          <button id="llm-submit-btn" class="btn btn-ghost" onclick="askComplianceAI()">⧆ Ask Compliance AI</button>
+          <span id="llm-status" style="font-family:var(--mono);font-size:10px;color:var(--text-dim);">Loading providers…</span>
+        </div>
+      </div>
+      <div class="report-box"><h3>Response</h3><div class="llm-response" id="llm-response">Ask a question and the assistant response will appear here.</div></div>
+      <div class="report-box"><h3>Tool Activity & RAG References</h3><div class="llm-response" id="llm-suggestions">Tool calls and RAG results will appear here.</div></div>
+    </div>
+
+    <!-- RESOURCES -->
+    <div class="section" id="section-resources">
+      <div class="section-header">
+        <div class="section-tag">Reference Library</div>
+        <div class="section-title">Resources & Standards</div>
+        <div class="section-desc">Key standards, guidelines, and tools referenced by or complementary to IEEE P2794 and ISO 22077-2022.</div>
+      </div>
+      <div class="resources-grid">
+        <div class="resource-card"><div class="resource-card-title">IEEE P2794 / RSNIR</div><div class="resource-card-desc">The primary standard this tool implements. Reporting Standard for in-vivo Neural Interface Research. Eiber et al., IEEE OJEMB Vol. 2, 2021.</div><div class="resource-links"><a class="resource-link" href="https://ieeexplore.ieee.org/document/9516988" target="_blank">↗ IEEE Xplore</a><a class="resource-link" href="https://standards.ieee.org/ieee/P2794" target="_blank">↗ IEEE Standards</a></div></div>
+        <div class="resource-card"><div class="resource-card-title">ISO 22077-2022 — Medical Waveform Format</div><div class="resource-card-desc">Health informatics standard for medical waveform data (MFER). Covers channel identifiers, timestamps, units, calibration, and provenance metadata for neural signal files.</div><div class="resource-links"><a class="resource-link" href="https://www.iso.org/standard/79422.html" target="_blank">↗ ISO 22077</a></div></div>
+        <div class="resource-card"><div class="resource-card-title">ISO 10993 — Biocompatibility</div><div class="resource-card-desc">Biological evaluation of medical devices. Referenced by RSNIR for implant duration classification and encapsulation material assessment.</div><div class="resource-links"><a class="resource-link" href="https://www.iso.org/standard/68936.html" target="_blank">↗ ISO 10993-1</a></div></div>
+        <div class="resource-card"><div class="resource-card-title">FIPAT — Terminologia Neuroanatomica</div><div class="resource-card-desc">Required by RSNIR for unambiguous specification of neuroanatomical target structures and implant locations.</div><div class="resource-links"><a class="resource-link" href="https://www.unifr.ch/ifaa/public/entitiesdownload" target="_blank">↗ FIPAT Download</a></div></div>
+        <div class="resource-card"><div class="resource-card-title">EQUATOR Network</div><div class="resource-card-desc">Reporting guidelines for health research. RSNIR references CONSORT (RCTs), STROBE (observational), and ARRIVE (animal research).</div><div class="resource-links"><a class="resource-link" href="https://www.equator-network.org/" target="_blank">↗ EQUATOR</a><a class="resource-link" href="https://www.consort-statement.org/" target="_blank">↗ CONSORT</a><a class="resource-link" href="https://arriveguidelines.org/" target="_blank">↗ ARRIVE</a></div></div>
+        <div class="resource-card"><div class="resource-card-title">Open Ephys & Intan Technologies</div><div class="resource-card-desc">Common NI acquisition platforms. Datasheets provide key parameters for Section IV reporting: gain, CMRR, noise floor, sampling rate, ADC resolution.</div><div class="resource-links"><a class="resource-link" href="https://open-ephys.org/" target="_blank">↗ Open Ephys</a><a class="resource-link" href="https://intantech.com/" target="_blank">↗ Intan Tech</a><a class="resource-link" href="https://neuralynx.com/" target="_blank">↗ Neuralynx</a></div></div>
+        <div class="resource-card"><div class="resource-card-title">IEC 60601-1 — Medical Electrical Safety</div><div class="resource-card-desc">General safety requirements for medical electrical equipment. Relevant to patient safety when reporting stimulation and electrode grounding (RSNIR §III-A4).</div><div class="resource-links"><a class="resource-link" href="https://www.iec.ch/standards/60601" target="_blank">↗ IEC 60601</a></div></div>
+        <div class="resource-card"><div class="resource-card-title">EDF+ / MFER Waveform Formats</div><div class="resource-card-desc">European Data Format+ and Medical waveform Format Encoding Rules — the two formats most compatible with ISO 22077-2022 for neural signal archiving and interoperability.</div><div class="resource-links"><a class="resource-link" href="https://www.edfplus.info/" target="_blank">↗ EDF+</a><a class="resource-link" href="https://www.jhsmr.org/index.php/jhsmr/article/view/539" target="_blank">↗ MFER Overview</a></div></div>
+      </div>
+    </div>
+
+    <!-- EXPORT -->
+    <div class="section" id="section-export">
+      <div class="section-header">
+        <div class="section-tag">Export</div>
+        <div class="section-title">Compliance Report</div>
+        <div class="section-desc">Generate a structured compliance report for submission cover letters or reviewer documentation. Auto-detected items (~) are listed separately and require human confirmation.</div>
+      </div>
+      <div class="report-box"><h3>Summary Report</h3><pre class="report-content" id="report-text">Navigate here to generate report…</pre></div>
+      <div class="report-box"><h3>Outstanding Required Items</h3><ul class="missing-list" id="missing-req"></ul></div>
+      <div class="report-box"><h3>Outstanding Recommended Items</h3><ul class="missing-list" id="missing-rec"></ul></div>
+      <div class="report-box"><h3>Auto-detected Items (Awaiting Confirmation)</h3><ul class="missing-list" id="missing-auto"></ul></div>
+      <div class="export-actions">
+        <button class="btn btn-teal" onclick="generateReport()">↻ Refresh Report</button>
+        <button class="btn btn-ghost" onclick="copyReport()">Copy to Clipboard</button>
+        <button class="btn btn-ghost" onclick="exportJSON()">⬇ Download JSON Session</button>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div class="footer-strip">
+  <span class="footer-teal">IEEE P2794 • ISO 22077-2022</span>
+  <span>Neural Recording Compliance Tool</span>
+  <span>Eiber et al., IEEE OJEMB Vol.2, 2021</span>
+  <span class="footer-save" id="footer-save-status">● Session auto-saved</span>
+</div>
+
+<!-- PDF.JS — correct 3-tag loading order -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  if(typeof pdfjsLib!=='undefined'){
+    pdfjsLib.GlobalWorkerOptions.workerSrc=
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+</script>
+
+<script>
+// ════════════════════════════════════════════════════════
+// DATA — full checklist: IEEE P2794 + ISO 22077-2022
+// state values: null | 'checked' | 'na' | 'auto'
+// ════════════════════════════════════════════════════════
+const SECTIONS = {
+  s1:{ title:'Study Aims & Context', tag:'Table I', cats:{
+    's1-1':{ name:'Publication Metadata', items:[
+      {id:'s1-1-1',label:'NI technology(ies) specified in publicly-accessible metadata (title, abstract, keywords)',level:'req',hint:'Check that abstract and keywords explicitly name the interface type (e.g., Utah array, ECoG, DBS).'},
+      {id:'s1-1-2',label:'Neuroanatomic target(s) specified in publicly-accessible metadata',level:'req'},
+      {id:'s1-1-3',label:'Use paradigm(s) / application(s) and overall study design specified in metadata',level:'req'},
+    ]},
+    's1-2':{ name:'Scientific Context & Rationale', items:[
+      {id:'s1-2-1',label:'Fundamental capabilities and limitations of the current state-of-the-art identified with reference to authoritative works',level:'req'},
+      {id:'s1-2-2',label:'Scientific knowledge gaps addressed by the current study are clearly stated',level:'req'},
+      {id:'s1-2-3',label:'Technological or methodological innovations proposed by the study are specified',level:'req'},
+      {id:'s1-2-4',label:'Testable scientific hypotheses are explicitly stated',level:'req',hint:'A testable hypothesis is falsifiable and specific — it should map directly to your primary outcome measure.'},
+      {id:'s1-2-5',label:'Primary and secondary outcome measures are stated in relation to study hypotheses',level:'req'},
+    ]},
+    's1-3':{ name:'NI System Classification', items:[
+      {id:'s1-3-1',label:'Developmental stage identified (technology development / animal studies / clinical validation)',level:'req'},
+      {id:'s1-3-2',label:'NI operation mode(s) specified: recording/sensing, stimulation/neuromodulation, closed-loop, physical/biological modification, or neural augmentation',level:'req'},
+      {id:'s1-3-3',label:'Target neuroanatomical structure(s) specified using FIPAT Terminologia Neuroanatomica or recognized atlas',level:'req',hint:'Use official FIPAT terms or specify the atlas (e.g., Allen Mouse Brain Atlas) with version number.'},
+      {id:'s1-3-4',label:'Device-tissue interface type and region are specified',level:'req'},
+      {id:'s1-3-5',label:'NI application scenario described (replacing / restoring / enhancing / supplementing / improving / studying neurological function)',level:'rec'},
+    ]},
+  }},
+  s2:{ title:'Experimental Design', tag:'Table II', cats:{
+    's2-1':{ name:'Study Design & Ethics', items:[
+      {id:'s2-1-1',label:'Overall experimental paradigm identified using established taxonomy (prospective/retrospective, cohort, RCT, case-control, etc.)',level:'req'},
+      {id:'s2-1-2',label:'Within-subjects or between-subjects design explicitly stated',level:'req'},
+      {id:'s2-1-3',label:'Local regulatory compliance documented',level:'req'},
+      {id:'s2-1-4',label:'Institutional review board (IRB/IACUC) approval reported',level:'req',hint:'Include approval number, institution name, and protocol date. For animal studies state IACUC protocol number.'},
+      {id:'s2-1-5',label:'Declaration of Helsinki compliance confirmed (for human studies)',level:'req'},
+      {id:'s2-1-6',label:'For crossover designs: randomization of intervention sequence and washout period described',level:'req'},
+    ]},
+    's2-2':{ name:'Subject Characterization', items:[
+      {id:'s2-2-1',label:'All inclusion and exclusion criteria reported',level:'req'},
+      {id:'s2-2-2',label:'Recruitment methods and group allocation described',level:'req'},
+      {id:'s2-2-3',label:'Baseline outcome measures noted before intervention onset',level:'req'},
+      {id:'s2-2-4',label:'Relevant clinical and demographic characteristics reported for all subjects',level:'req'},
+      {id:'s2-2-5',label:'For animal studies: species, strain, sex, age, weight, and housing conditions reported',level:'req',hint:'Per ARRIVE 2.0: report sex, age range, exact weight, light cycle, cage type, group housing, and enrichment.'},
+      {id:'s2-2-6',label:'Drug/anesthetic protocols reported (many drugs affect nervous system and NI performance)',level:'req',hint:'Report drug name, dose, route, timing, and reversal agents. Note ketamine affects LFPs; volatile anesthetics affect firing rates.'},
+      {id:'s2-2-7',label:'Follow-up data collection for monitoring clinical evolution after intervention',level:'rec'},
+    ]},
+    's2-3':{ name:'Intervention & Protocol Description', items:[
+      {id:'s2-3-1',label:'All interventions described in sufficient detail to permit replication',level:'req'},
+      {id:'s2-3-2',label:'Stimulation and recording protocols, including experimental conditions, reported',level:'req'},
+      {id:'s2-3-3',label:'Sensory stimuli (visual, auditory, tactile, etc.) described per Table II if used in experimental or control conditions',level:'req'},
+      {id:'s2-3-4',label:'Behavioral biases and mitigation strategies reported (handedness, education, expectations)',level:'rec'},
+      {id:'s2-3-5',label:'For complex stimuli (movies, speech): examples provided as supplementary data',level:'rec'},
+      {id:'s2-3-6',label:'Blinded assessment of outcomes employed and described',level:'rec'},
+    ]},
+    's2-4':{ name:'Outcome Measures & Statistics', items:[
+      {id:'s2-4-1',label:'All outcome and performance assessment measures precisely defined',level:'req'},
+      {id:'s2-4-2',label:'Selection and relevance of all measures justified with respect to study aims',level:'req'},
+      {id:'s2-4-3',label:'Data-processing and statistical methods reported sufficiently to reproduce results from raw data',level:'req'},
+      {id:'s2-4-4',label:'Data sets between which each statistical comparison was conducted are clearly identified and justified',level:'req'},
+      {id:'s2-4-5',label:'Basic signal quality metrics (e.g., signal-to-noise ratio) reported',level:'rec'},
+      {id:'s2-4-6',label:'Usability and user satisfaction scores included',level:'rec'},
+      {id:'s2-4-7',label:'Intended analyses documented and disclosed prior to data collection (pre-registration) to minimize p-hacking',level:'rec'},
+    ]},
+  }},
+  s3:{ title:'Device Properties', tag:'Table III', cats:{
+    's3-1':{ name:'Device Identification & Geometry', items:[
+      {id:'s3-1-1',label:'NI device name, manufacturer, and model/catalogue number reported',level:'req'},
+      {id:'s3-1-2',label:'Number of electrodes/transducers and their geometric arrangement described',level:'req'},
+      {id:'s3-1-3',label:'Electrode/transducer dimensions (size, shape, area) reported',level:'req'},
+      {id:'s3-1-4',label:'Inter-electrode spacing or pitch reported (for arrays)',level:'req'},
+      {id:'s3-1-5',label:'Labelled diagram of electrode/transducer sizes and locations provided for custom or modified devices',level:'req'},
+      {id:'s3-1-6',label:'System architecture block diagram provided (analogous to Fig. 2 of RSNIR paper)',level:'rec'},
+      {id:'s3-1-7',label:'Expected and observed implant lifespans reported (for full system studies)',level:'rec'},
+    ]},
+    's3-2':{ name:'Materials & Biocompatibility', items:[
+      {id:'s3-2-1',label:'Electrode/transducer substrate and coating materials specified',level:'req',hint:'Report both substrate (e.g., silicon, polyimide) and coating (e.g., PEDOT:PSS, IrOx, platinum black) with deposition method if custom.'},
+      {id:'s3-2-2',label:'Encapsulation/packaging materials and biocompatibility assessment referenced (per ISO 10993)',level:'req'},
+      {id:'s3-2-3',label:'Implant duration classified (sub-acute: >24h,<14d; sub-chronic: 14–28d; chronic: >28d per ISO 10993)',level:'req',hint:'Use ISO 10993 classification exactly. Duration affects biocompatibility testing requirements and determines what must be reported.'},
+      {id:'s3-2-4',label:'MRI compatibility information reported if applicable',level:'rec'},
+      {id:'s3-2-5',label:'Fabrication technique reported (mechanical and electrochemical properties depend on it)',level:'req'},
+    ]},
+    's3-3':{ name:'Implant Placement & Verification', items:[
+      {id:'s3-3-1',label:'Anatomical structures specified using formal vocabulary (FIPAT) or recognized atlas',level:'req'},
+      {id:'s3-3-2',label:'Location of each component relative to anatomical landmarks described with expected error margins',level:'req'},
+      {id:'s3-3-3',label:'Implantation and device positioning procedures described',level:'req'},
+      {id:'s3-3-4',label:'Criteria for surgical repositioning or subject exclusion stated',level:'req'},
+      {id:'s3-3-5',label:'Procedures to confirm device position during or after experiment described (histology, CT, fluoroscopy, etc.)',level:'req'},
+      {id:'s3-3-6',label:'Predicted or observed failure modes reported',level:'rec'},
+    ]},
+    's3-4':{ name:'Electrode Electrical Properties', items:[
+      {id:'s3-4-1',label:'Electrode impedance magnitude and frequency reported (in equivalent in-vivo conditions)',level:'req',hint:'Report impedance at 1 kHz in saline or in-vivo. Include measurement method (EIS) and timing relative to implant (acute vs. chronic).'},
+      {id:'s3-4-2',label:'Electrode impedance phase reported',level:'rec'},
+      {id:'s3-4-3',label:'Charge injection limit (for stimulation electrodes) reported',level:'req'},
+      {id:'s3-4-4',label:'Electrode terminology uses unambiguous labels (E1, E2 etc.; avoid anode/cathode in biphasic contexts)',level:'req',hint:'In biphasic stimulation each electrode alternates roles. Use E1/E2 or positional labels. Avoid "anode" and "cathode" as fixed labels.'},
+      {id:'s3-4-5',label:'"Return" electrode used and labeled correctly for current-controlled stimuli; "reference" for recording',level:'req',hint:'Stimulation: "working" and "return". Recording: "recording" and "reference". Never call a patient-connected electrode "earth" or "ground".'},
+      {id:'s3-4-6',label:'Terms such as "earth," "neutral," "safety ground" avoided (patients must never be connected to earth)',level:'req',hint:'IEC 60601-1 prohibits connecting patients to earth/safety ground. Non-compliance is a patient safety issue, not just a terminology issue.'},
+    ]},
+  }},
+  s4:{ title:'Signal Processing', tag:'Table IV', cats:{
+    's4-1':{ name:'Hardware Acquisition System', items:[
+      {id:'s4-1-1',label:'Amplifier make, model, and gain (or gain range) reported',level:'req'},
+      {id:'s4-1-2',label:'Sampling rate of ADC reported for all digitized channels',level:'req',hint:'Report in Hz or kHz for each channel type separately if they differ (neural vs. EMG vs. LFP channels).'},
+      {id:'s4-1-3',label:'Bit resolution (bits/sample) of ADC reported',level:'req'},
+      {id:'s4-1-4',label:'Input-referred noise level (e.g., µVrms) of recording system reported',level:'req'},
+      {id:'s4-1-5',label:'Common-mode rejection ratio (CMRR) reported',level:'rec'},
+      {id:'s4-1-6',label:'Hardware signal conditioning chain described in order (amplification, filtering, ADC)',level:'req'},
+      {id:'s4-1-7',label:'Signal saturation during regular use (e.g., during stimulation) noted with expected duration of invalid signal',level:'req',hint:'Stimulation artifacts can saturate amplifiers for ms to seconds. Report expected saturation window and any hardware blanking circuits.'},
+    ]},
+    's4-2':{ name:'Signal Conditioning & Filtering', items:[
+      {id:'s4-2-1',label:'All filter types, order, and cutoff frequencies reported for each processing stage',level:'req'},
+      {id:'s4-2-2',label:'High-pass filters used for transient signals characterized by time constant (not just cutoff) to avoid artifact mimicry',level:'req',hint:'A 300 Hz Butterworth has a different time constant than a 300 Hz RC filter. The time constant determines how long post-stimulus deflections persist.'},
+      {id:'s4-2-3',label:'Causal vs. non-causal (e.g., filtfilt) filtering clearly distinguished and justified',level:'req',hint:'Non-causal (zero-phase) filters like filtfilt produce pre-stimulus artifacts that can mimic anticipatory neural activity. Always disclose and justify.'},
+      {id:'s4-2-4',label:'Artifact rejection and/or management strategies described (stimulation artifacts, motion artifacts)',level:'req'},
+      {id:'s4-2-5',label:'Reference signal configuration described (e.g., common average, bipolar, local field)',level:'req'},
+      {id:'s4-2-6',label:'All signal processing steps described in sequential order',level:'req'},
+    ]},
+    's4-3':{ name:'Stimulation Waveform Parameters', items:[
+      {id:'s4-3-1',label:'Stimulation waveform shape described (monophasic, biphasic, charge-balanced, etc.)',level:'req'},
+      {id:'s4-3-2',label:'Phase duration(s) reported',level:'req'},
+      {id:'s4-3-3',label:'Amplitude (current or voltage) and compliance voltage reported',level:'req'},
+      {id:'s4-3-4',label:'Stimulation frequency (pulse repetition rate) reported',level:'req'},
+      {id:'s4-3-5',label:'Interphase gap (if any) reported',level:'req',hint:'Even a short interphase gap (e.g., 50 µs) significantly affects neural recruitment and charge balance. Report explicitly even if zero.'},
+      {id:'s4-3-6',label:'Charge per phase and charge density calculated and reported',level:'req',hint:'Charge/phase (µC) = amplitude (mA) × phase duration (ms). Charge density (µC/cm²) = charge/phase ÷ electrode area. Both must be below Shannon model limits.'},
+      {id:'s4-3-7',label:'Stimulation delivery mode (constant-current vs. constant-voltage) specified',level:'req'},
+    ]},
+    's4-4':{ name:'Feature Extraction & Algorithms', items:[
+      {id:'s4-4-1',label:'Signal features extracted (spike rates, LFP bands, etc.) clearly defined with biophysical justification for novel approaches',level:'req'},
+      {id:'s4-4-2',label:'All analysis algorithms reported and referenced; public code repositories provided where feasible',level:'req'},
+      {id:'s4-4-3',label:'Algorithm inputs and outputs clearly specified',level:'req'},
+      {id:'s4-4-4',label:'Confidence interval estimates provided (e.g., bootstrap analysis of noisy inputs)',level:'rec'},
+      {id:'s4-4-5',label:'Closed-loop control law and parameters reported (for closed-loop NI systems)',level:'req',hint:'Report controller type (PID, LQR, etc.), all tuned parameters, sampling period, and latency from sensing to actuation.'},
+      {id:'s4-4-6',label:'For novel neuromodulation approaches: mechanism of nerve activity modulation described',level:'req'},
+    ]},
+    's4-5':{ name:'Medical Waveform Format (ISO 22077-2022)', items:[
+      {id:'s4-5-1',label:'Neural signal data stored or exported in an ISO 22077-compliant format (MFER), EDF+, or documented equivalent with a declared field-by-field mapping',level:'req',hint:'If not using MFER directly, provide a table mapping your file format fields to ISO 22077 required fields.'},
+      {id:'s4-5-2',label:'Waveform channel identifiers, anatomical labels, and electrode type specified in file headers per ISO 22077 channel description requirements',level:'req'},
+      {id:'s4-5-3',label:'Absolute timestamps encoded with sub-millisecond precision; clock synchronisation method and maximum drift bounds stated per ISO 22077',level:'req',hint:'Drift bounds matter for multi-session and multi-device studies. State the synchronisation protocol (NTP, GPS, hardware trigger) and measured or specified drift.'},
+      {id:'s4-5-4',label:'Physical measurement units (µV, mA, etc.) and calibration/scaling factors for all channels documented in waveform metadata per ISO 22077',level:'req'},
+      {id:'s4-5-5',label:'Sampling frequency and ADC resolution (bits/sample) encoded in waveform file header fields as required by ISO 22077',level:'req'},
+      {id:'s4-5-6',label:'De-identified subject context metadata (age group, sex, clinical condition) included in waveform headers per ISO 22077 patient-information fields',level:'rec'},
+      {id:'s4-5-7',label:'Data provenance metadata (recording system make/model, firmware/software version, acquisition date, operator ID) included per ISO 22077 device and operator fields',level:'req'},
+    ]},
+  }},
+  s5:{ title:'Results & Discussion', tag:'Section III.D', cats:{
+    's5-1':{ name:'Data Presentation', items:[
+      {id:'s5-1-1',label:'Results of all analyses described in methods presented (including primary and secondary outcomes)',level:'req'},
+      {id:'s5-1-2',label:'Graphical data representation preferred over text; numerical values in figures incorporated or in supplementary materials',level:'req'},
+      {id:'s5-1-3',label:'Measurement variability and uncertainty quantified (standard deviations, confidence intervals)',level:'req'},
+      {id:'s5-1-4',label:'Inferential statistics report statistical significance (or non-significance) and effect size; normality tested for parametric methods',level:'req',hint:'Report exact p-values (not just <0.05), effect sizes (Cohen\'s d, η², etc.), and results of normality tests (Shapiro-Wilk, Kolmogorov-Smirnov).'},
+      {id:'s5-1-5',label:'NI signal quality measures (SNR, etc.) and example raw data presented',level:'rec'},
+    ]},
+    's5-2':{ name:'Adverse Events & Technical Issues', items:[
+      {id:'s5-2-1',label:'All unexpected or adverse events reported (device failures, explantations, subject withdrawal, unplanned deaths)',level:'req'},
+      {id:'s5-2-2',label:'All observed technical issues and complications reported (broken electrodes, connections, software failures)',level:'req'},
+      {id:'s5-2-3',label:'Rationale provided for exclusion of any data collected within the study protocol',level:'req'},
+      {id:'s5-2-4',label:'Post-hoc analyses clearly identified as such',level:'req'},
+    ]},
+    's5-3':{ name:'Discussion & Interpretation', items:[
+      {id:'s5-3-1',label:'Extent to which results confirm hypotheses and fulfill study objectives addressed',level:'req'},
+      {id:'s5-3-2',label:'Distinction between statistical and clinical/functional significance discussed, referencing effect size and minimal clinically important difference',level:'req'},
+      {id:'s5-3-3',label:'Fundamental novelty and significance of findings relative to state of the art addressed',level:'req'},
+      {id:'s5-3-4',label:'Generalizability and validity (internal, external, construct, content, face) of results to intended NI users addressed',level:'req'},
+      {id:'s5-3-5',label:'Key study limitations identified: confounders, measurement precision, recording stability, subject recruitment biases, withdrawal rates',level:'req'},
+      {id:'s5-3-6',label:'Limitations of technology/approach with respect to present and future applications discussed',level:'req'},
+      {id:'s5-3-7',label:'Key future challenges (usability, open questions) and comparisons to prior similar studies provided',level:'rec'},
+    ]},
+  }},
+};
+
+// ════════════════════════════════════════════════════════
+// STATE + LOCALSTORAGE PERSISTENCE
+// ════════════════════════════════════════════════════════
+let state={}, notes={}, openNotes={}, openHints={};
+
+function initState(){
+  Object.values(SECTIONS).forEach(sec=>Object.values(sec.cats).forEach(cat=>
+    cat.items.forEach(item=>{ if(state[item.id]===undefined) state[item.id]=null; })
+  ));
+}
+
+function saveToStorage(){
+  try{
+    localStorage.setItem('rsnir_state',JSON.stringify(state));
+    localStorage.setItem('rsnir_notes',JSON.stringify(notes));
+    localStorage.setItem('rsnir_meta',JSON.stringify(getMeta()));
+    const el=document.getElementById('footer-save-status');
+    if(el) el.textContent='● Saved '+new Date().toLocaleTimeString();
+  }catch(e){}
+}
+
+function loadFromStorage(){
+  try{
+    const s=localStorage.getItem('rsnir_state');
+    const n=localStorage.getItem('rsnir_notes');
+    const m=localStorage.getItem('rsnir_meta');
+    if(s) state=JSON.parse(s);
+    if(n) notes=JSON.parse(n);
+    if(m){
+      const meta=JSON.parse(m);
+      if(meta.user)    document.getElementById('session-user').value=meta.user;
+      if(meta.project) document.getElementById('session-project').value=meta.project;
+      if(meta.exp)     document.getElementById('session-experiment').value=meta.exp;
+      if(meta.run)     document.getElementById('session-run').value=meta.run;
+    }
+  }catch(e){}
+}
+
+function getMeta(){
+  return{
+    user:    document.getElementById('session-user').value,
+    project: document.getElementById('session-project').value,
+    exp:     document.getElementById('session-experiment').value,
+    run:     document.getElementById('session-run').value,
+  };
+}
+function saveMeta(){ saveToStorage(); loadAIHistoryIfReady(); }
+
+// ── JSON export / import ──────────────────────────────
+function exportJSON(){
+  const blob=new Blob([JSON.stringify({version:'1.0',generated:new Date().toISOString(),meta:getMeta(),state,notes},null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='rsnir-session-'+new Date().toISOString().split('T')[0]+'.json';
+  a.click();
+  showToast('Session exported','success');
+}
+
+function importJSON(event){
+  const file=event.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const p=JSON.parse(e.target.result);
+      if(p.state) state=p.state;
+      if(p.notes) notes=p.notes;
+      if(p.meta){
+        if(p.meta.user)    document.getElementById('session-user').value=p.meta.user;
+        if(p.meta.project) document.getElementById('session-project').value=p.meta.project;
+        if(p.meta.exp)     document.getElementById('session-experiment').value=p.meta.exp;
+        if(p.meta.run)     document.getElementById('session-run').value=p.meta.run;
+      }
+      initState(); renderAll(); saveToStorage();
+      showToast('Session loaded successfully','success');
+    }catch(err){ showToast('Failed to parse session file','error'); }
+    event.target.value='';
+  };
+  reader.readAsText(file);
+}
+
+// ════════════════════════════════════════════════════════
+// RENDER
+// ════════════════════════════════════════════════════════
+function getBoxClass(st){
+  if(st==='checked') return 'check-box checked';
+  if(st==='na')      return 'check-box na';
+  if(st==='auto')    return 'check-box auto';
+  return 'check-box';
+}
+
+function renderCategory(catId,catDef){
+  const body=document.getElementById('body-'+catId); if(!body) return;
+  body.innerHTML='';
+  catDef.items.forEach(item=>{
+    const st=state[item.id];
+    const isAuto=st==='auto';
+    const div=document.createElement('div');
+    div.className='check-item'+(st==='checked'?' checked':'')+(isAuto?' auto-detected':'');
+    div.id='item-'+item.id;
+    const tagClass=item.level==='req'?'tag tag-req':item.level==='rec'?'tag tag-rec':'tag tag-opt';
+    const tagText= item.level==='req'?'Required':item.level==='rec'?'Recommended':'Optional';
+    const autoTag= isAuto?'<span class="auto-badge">AUTO</span>':'';
+    const hintBtn= item.hint?`<button class="action-btn${openHints[item.id]?' active':''}" onclick="toggleHint('${item.id}')">?</button>`:'';
+    const hintDiv= item.hint?`<div class="check-hint${openHints[item.id]?' open':''}" id="hint-${item.id}">${item.hint}</div>`:'';
+    div.innerHTML=`
+      <div class="${getBoxClass(st)}" onclick="toggleCheck('${item.id}')"${isAuto?' title="Auto-detected — click to confirm"':''}></div>
+      <div class="check-content">
+        <div class="check-label">${item.label}</div>
+        ${hintDiv}
+        <div class="check-meta"><span class="${tagClass}">${tagText}</span>${autoTag}<span>${item.id}</span></div>
+      </div>
+      <div class="check-actions">
+        ${hintBtn}
+        <button class="action-btn" onclick="toggleNA('${item.id}')">N/A</button>
+        <button class="action-btn" onclick="toggleNote('${item.id}')">Note</button>
+      </div>`;
+    body.appendChild(div);
+    const noteDiv=document.createElement('div');
+    noteDiv.className='note-area'+(openNotes[item.id]?' open':'');
+    noteDiv.id='note-'+item.id;
+    noteDiv.innerHTML=`<textarea class="note-input" placeholder="Add notes, references, or values…" oninput="saveNote('${item.id}',this.value)">${notes[item.id]||''}</textarea>`;
+    body.appendChild(noteDiv);
+  });
+}
+
+function renderAll(){
+  Object.entries(SECTIONS).forEach(([,sec])=>Object.entries(sec.cats).forEach(([catId,cat])=>renderCategory(catId,cat)));
+  updateStats();
+}
+
+function updateStats(){
+  let total=0,checked=0,na=0,auto=0,reqPend=0;
+  Object.entries(SECTIONS).forEach(([secId,sec])=>{
+    let sTotal=0,sDone=0;
+    Object.entries(sec.cats).forEach(([catId,cat])=>{
+      let cDone=0;
+      cat.items.forEach(item=>{
+        total++; sTotal++;
+        const st=state[item.id];
+        if(st==='checked'){checked++;cDone++;sDone++;}
+        if(st==='na')     {na++;     cDone++;sDone++;}
+        if(st==='auto')   {auto++;   cDone++;sDone++;}
+        if(!st&&item.level==='req') reqPend++;
+      });
+      const se=document.getElementById('stats-'+catId); if(se) se.textContent=cDone+'/'+cat.items.length;
+    });
+    const pct=sTotal>0?Math.round(sDone/sTotal*100):0;
+    const bar=document.getElementById('prog-'+secId+'-bar'); if(bar) bar.style.width=pct+'%';
+    const txt=document.getElementById('prog-'+secId+'-text'); if(txt) txt.textContent=sDone+' / '+sTotal;
+    const bdg=document.getElementById('badge-'+secId);
+    if(bdg){bdg.textContent=pct+'%';bdg.className='nav-badge'+(pct===100?' done':pct>0?' partial':'');}
+    const cb=document.getElementById('card-bar-'+secId); if(cb) cb.style.width=pct+'%';
+    const cs=document.getElementById('card-stats-'+secId); if(cs) cs.textContent=sDone+' / '+sTotal+' complete';
+  });
+  const gPct=total>0?Math.round((checked+na+auto)/total*100):0;
+  document.getElementById('global-bar').style.width=gPct+'%';
+  document.getElementById('global-pct').textContent=gPct+'%';
+  document.getElementById('ov-checked').textContent=checked;
+  document.getElementById('ov-auto').textContent=auto;
+  document.getElementById('ov-na').textContent=na;
+  document.getElementById('ov-remaining').textContent=reqPend;
+  const b=document.getElementById('compliance-badge'); if(!b) return;
+  if(gPct===0)     {b.className='compliance-badge poor';     b.textContent='● COMPLIANCE: NOT STARTED';}
+  else if(gPct<50) {b.className='compliance-badge poor';     b.textContent='● COMPLIANCE: INSUFFICIENT ('+gPct+'%)';}
+  else if(gPct<75) {b.className='compliance-badge fair';     b.textContent='◐ COMPLIANCE: PARTIAL ('+gPct+'%)';}
+  else if(gPct<100){b.className='compliance-badge good';     b.textContent='◕ COMPLIANCE: SUBSTANTIAL ('+gPct+'%)';}
+  else             {b.className='compliance-badge excellent'; b.textContent='● COMPLIANCE: FULL ('+gPct+'%)';}
+}
+
+// ════════════════════════════════════════════════════════
+// INTERACTIONS
+// ════════════════════════════════════════════════════════
+function toggleCheck(id){
+  state[id]=(state[id]==='checked')?null:'checked';
+  const el=document.getElementById('item-'+id);
+  if(el){el.querySelector('.check-box').className=getBoxClass(state[id]);el.className='check-item'+(state[id]==='checked'?' checked':'');}
+  updateStats(); saveToStorage();
+}
+function toggleNA(id){
+  state[id]=state[id]==='na'?null:'na';
+  const el=document.getElementById('item-'+id);
+  if(el){el.querySelector('.check-box').className=getBoxClass(state[id]);el.className='check-item';}
+  updateStats(); saveToStorage();
+}
+function toggleNote(id){
+  openNotes[id]=!openNotes[id];
+  const el=document.getElementById('note-'+id); if(el) el.className='note-area'+(openNotes[id]?' open':'');
+}
+function toggleHint(id){
+  openHints[id]=!openHints[id];
+  const el=document.getElementById('hint-'+id); if(el) el.className='check-hint'+(openHints[id]?' open':'');
+  const btn=document.querySelector(`[onclick="toggleHint('${id}')"]`); if(btn) btn.className='action-btn'+(openHints[id]?' active':'');
+}
+function saveNote(id,val){ notes[id]=val; saveToStorage(); }
+function toggleCat(catId){ document.getElementById('cat-'+catId).classList.toggle('collapsed'); }
+
+// ════════════════════════════════════════════════════════
+// NAVIGATION
+// ════════════════════════════════════════════════════════
+function navTo(id){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const sec=document.getElementById('section-'+id); if(sec) sec.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(ni=>{
+    if(ni.getAttribute('onclick')&&ni.getAttribute('onclick').includes("'"+id+"'")) ni.classList.add('active');
+  });
+  if(id==='export') generateReport();
+  closeSidebar();
+  window.scrollTo(0,0);
+}
+function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebar-overlay').classList.add('open'); }
+function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebar-overlay').classList.remove('open'); }
+
+// ════════════════════════════════════════════════════════
+// OVERVIEW CARDS
+// ════════════════════════════════════════════════════════
+function buildSectionCards(){
+  const c=document.getElementById('section-cards'); c.innerHTML='';
+  Object.entries(SECTIONS).forEach(([secId,sec])=>{
+    const card=document.createElement('div'); card.className='section-card'; card.onclick=()=>navTo(secId);
+    card.innerHTML=`<div class="section-card-header"><span class="section-card-icon">${sec.tag}</span><span class="section-card-name">${sec.title}</span></div><div class="section-card-bar"><div class="section-card-fill" id="card-bar-${secId}" style="width:0%"></div></div><div class="section-card-stats"><span id="card-stats-${secId}">0 / — complete</span><span>→ Open</span></div>`;
+    c.appendChild(card);
+  });
+}
+
+// ════════════════════════════════════════════════════════
+// PDF SCAN — fixed loading; auto state; context-aware rules
+// ════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded',()=>{
+  const uploader=document.getElementById('pdfUpload'); if(!uploader) return;
+  uploader.addEventListener('change',async function(e){
+    const file=e.target.files[0]; if(!file) return;
+    document.getElementById('pdf-filename').textContent=file.name;
+    if(typeof pdfjsLib==='undefined'){ showToast('PDF.js failed to load','error'); return; }
+    showLoading('Reading PDF…');
+    let fullText='';
+    try{
+      const ab=await file.arrayBuffer();
+      const pdf=await pdfjsLib.getDocument({data:ab}).promise;
+      for(let i=1;i<=pdf.numPages;i++){
+        showLoading('Reading page '+i+' of '+pdf.numPages+'…');
+        const page=await pdf.getPage(i);
+        const content=await page.getTextContent();
+        fullText+=content.items.map(x=>x.str).join(' ')+' ';
+      }
+    }catch(err){ hideLoading(); showToast('Could not read PDF: '+err.message,'error'); return; }
+    hideLoading();
+    const count=runScan(fullText.toLowerCase());
+    showToast('Scan complete — '+count+' item(s) auto-detected. Review amber ~ items.',count>0?'warn':'info');
+  });
+});
+
+const SCAN_RULES=[
+  [/\bneural interface\b|\bneuromodulation\b|\bcortical\b|\bdeep brain\b|\becog\b|\butah array\b|\bneuropixel/,'s1-1-1'],
+  [/\b(prospective|retrospective|randomized controlled|case.control|cohort study|cross.sectional)\b/,'s2-1-1'],
+  [/\b(within.subject|between.subject|crossover|repeated.measures)\b/,'s2-1-2'],
+  [/\birb\b|\biacuc\b|\bprotocol.*approv|approv.*protocol/,'s2-1-4'],
+  [/\bdeclaration of helsinki\b/,'s2-1-5'],
+  [/\binclusion criteria\b|\bexclusion criteria\b/,'s2-2-1'],
+  [/\banesthesia protocol\b|\banesthetic\b|\bketamine\b|\bisoflurane\b|\bpropofol\b/,'s2-2-6'],
+  [/\bsignal.to.noise\b|\bsnr\b|\bsignal quality\b/,'s2-4-5'],
+  [/p\s*[<=]\s*0\.\d+|\banova\b|\bt.test\b|\bchi.square\b|\bmann.whitney\b/,'s2-4-3'],
+  [/\bmanufacturer\b|\bcatalogue number\b|\bmodel number\b|\bpart number\b/,'s3-1-1'],
+  [/\belectrode array\b|\bsilicon probe\b|\b(\d+)\s*(channel|electrode)s?\b/,'s3-1-2'],
+  [/\belectrode.*(diameter|area|size)\b|\bcontact size\b/,'s3-1-3'],
+  [/\binter.electrode\b|\bpitch\b.*electrode/,'s3-1-4'],
+  [/\b(platinum|iridium|pedot|tungsten|polyimide|parylene)\b.*\b(substrate|coat|electrode)/,'s3-2-1'],
+  [/\biso 10993\b|\bbiocompatib/,'s3-2-2'],
+  [/\b(sub.acute|sub.chronic|chronic implant|acute implant)\b|\bimplant duration\b/,'s3-2-3'],
+  [/\bimpedance\b.*\b(k.?ohm|mohm|khz)\b|\beis\b|\belectrochemical impedance/,'s3-4-1'],
+  [/\bcharge injection limit\b|\bcharge injection capacity\b/,'s3-4-3'],
+  [/\b(intan|neuralynx|open ephys|ripple|blackrock|neuropixel)\b/,'s4-1-1'],
+  [/\bsampling (rate|frequency)\b.*\b\d+\s*k?hz\b|\b\d+\s*k?hz.*sampling/,'s4-1-2'],
+  [/\b\d+.bit\b|\bbit resolution\b|\badc resolution\b/,'s4-1-3'],
+  [/\binput.referred noise\b|\bnoise floor\b|\b[\d.]+\s*[µu]vrms\b/,'s4-1-4'],
+  [/\bcmrr\b|\bcommon.mode rejection\b/,'s4-1-5'],
+  [/\b(high.pass|low.pass|band.pass|butterworth|chebyshev|bessel)\s*(filter|filtered)\b/,'s4-2-1'],
+  [/\bfiltfilt\b|\bzero.phase\b|\bnon.causal\b|\bcausal filter\b/,'s4-2-3'],
+  [/\bartifact rejection\b|\bartifact removal\b|\bstimulation artifact\b/,'s4-2-4'],
+  [/\b(common average|car reference|bipolar reference)\b/,'s4-2-5'],
+  [/\b(monophasic|biphasic|charge.balanced)\b.*\bpulse\b|\bwaveform shape\b/,'s4-3-1'],
+  [/\bphase duration\b|\bpulse width\b/,'s4-3-2'],
+  [/\bstimulation.*(amplitude|current|voltage)\b|\bcompliance voltage\b/,'s4-3-3'],
+  [/\bpulse repetition\b|\bstimulation frequency\b/,'s4-3-4'],
+  [/\binterphase gap\b/,'s4-3-5'],
+  [/\bcharge per phase\b|\bcharge density\b|\bc\/cm/,'s4-3-6'],
+  [/\b(constant.current|constant.voltage|current.controlled)\b/,'s4-3-7'],
+  [/\bspike sorting\b|\blfp band\b|\bgamma\b|\bbeta band\b|\bspike rate\b/,'s4-4-1'],
+  [/\bgithub\b|\bcode.avail|\bopen.source.*code|\bzenodo\b/,'s4-4-2'],
+  [/\bclosed.loop\b|\bfeedback control\b|\bcontrol law\b|\bpid\b/,'s4-4-5'],
+  [/\bmfer\b|\bedf\+\b|\biso 22077\b|\bmedical waveform\b/,'s4-5-1'],
+  [/\bwaveform.*header\b|\bchannel.*identifier\b|\banatomical.*label.*header\b/,'s4-5-2'],
+  [/\btimestamp\b.*\bsynchroni|\bclock.*drift\b|\bntp\b|\bgps.*sync\b/,'s4-5-3'],
+  [/\bscaling factor\b|\bcalibration.*unit\b|\b[µu]v.*metadata\b/,'s4-5-4'],
+  [/\bprovenance\b|\bfirmware version\b|\boperator id\b|\bacquisition date\b/,'s4-5-7'],
+  [/\bstandard deviation\b|\bconfidence interval\b|\bsem\b/,'s5-1-3'],
+  [/\beffect size\b|\bcohen.s d\b|\beta squared\b/,'s5-1-4'],
+  [/\badverse event\b|\bdevice failure\b|\bexplant|\bsubject withdraw/,'s5-2-1'],
+  [/\bpost.hoc\b|\bexploratory analysis\b/,'s5-2-4'],
+  [/\blimitation\b.*\bstudy|\bstudy.*\blimitation|\bconfounder\b/,'s5-3-5'],
+  [/\bfuture work\b|\bfuture (research|study|challenge)\b/,'s5-3-7'],
+];
+
+function runScan(text){
+  let count=0;
+  SCAN_RULES.forEach(([regex,itemId])=>{
+    if(regex.test(text)&&state[itemId]!=='checked'&&state[itemId]!=='na'){
+      state[itemId]='auto'; count++;
+    }
+  });
+  renderAll(); saveToStorage(); return count;
+}
+
+function showLoading(msg){ const o=document.getElementById('loading-overlay'); const t=document.getElementById('loading-text'); if(t) t.textContent=msg||'Processing…'; if(o) o.classList.add('active'); }
+function hideLoading(){ const o=document.getElementById('loading-overlay'); if(o) o.classList.remove('active'); }
+
+// ════════════════════════════════════════════════════════
+// SESSION SUBMIT — Flask backend with toast feedback
+// ════════════════════════════════════════════════════════
+async function submitSession(){
+  const meta=getMeta();
+  const payload={
+    user:meta.user||'unknown', project:meta.project||'untitled',
+    experiment:meta.exp||'unspecified', run_number:parseInt(meta.run)||1,
+    generated:new Date().toISOString(), state, notes,
+    compliance_pct:parseInt(document.getElementById('global-pct').textContent)||0,
+  };
+  try{
+    const res=await fetch('/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if(res.ok){ showToast('Session submitted successfully','success'); }
+    else{ showToast('Server error: '+res.status+' '+res.statusText,'error'); }
+  }catch(err){
+    showToast('No backend — use Save (JSON) to export instead','error');
+  }
+}
+
+// ════════════════════════════════════════════════════════
+// AI ASSISTANT — full implementation from repo HTML
+// ════════════════════════════════════════════════════════
+let aiOptions={providers:[],models_by_provider:{},default_provider:'cloud'};
+let aiChatMessages=[];
+
+function getAISessionId(){
+  const meta=getMeta();
+  const norm=v=>String(v||'').toLowerCase().replace(/[^a-z0-9_-]+/g,'-')||'x';
+  return[norm(meta.user)||'anon',norm(meta.project)||'project',norm(meta.exp)||'exp',norm(meta.run)||'run'].join('|');
+}
+
+function escapeHTML(t){
+  return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function renderAIChat(){
+  const el=document.getElementById('llm-response');
+  if(!aiChatMessages.length){ el.textContent='Ask a question and the assistant response will appear here.'; return; }
+  el.innerHTML=aiChatMessages.map(m=>{
+    const who=m.role==='user'?'User':'Assistant';
+    const cls=m.role==='user'?'llm-chat-user':'llm-chat-assistant';
+    return`<div class="llm-chat-msg ${cls}"><div class="llm-chat-meta">${who}</div><div>${escapeHTML(m.content||'')}</div></div>`;
+  }).join('');
+  el.scrollTop=el.scrollHeight;
+}
+
+function loadAIHistoryIfReady(){
+  if(document.getElementById('section-llm').classList.contains('active')) loadAIHistory();
+}
+
+async function loadAIHistory(){
+  const statusEl=document.getElementById('llm-status');
+  const sessionId=getAISessionId();
+  try{
+    const resp=await fetch('/api/ai/history?session_id='+encodeURIComponent(sessionId));
+    const result=await resp.json();
+    if(!resp.ok||!result.success) throw new Error(result.error||'Failed');
+    aiChatMessages=(result.messages||[]).map(m=>({role:m.role,content:m.content||''}));
+    renderAIChat();
+    if(statusEl) statusEl.textContent='History: '+result.count+' turns · '+sessionId;
+  }catch(err){
+    aiChatMessages=[]; renderAIChat();
+    if(statusEl) statusEl.textContent='Backend not connected — AI requires Flask';
+  }
+}
+
+async function loadAIOptions(){
+  const statusEl=document.getElementById('llm-status');
+  const providerEl=document.getElementById('llm-provider');
+  const modelEl=document.getElementById('llm-model');
+  if(statusEl) statusEl.textContent='Loading providers…';
+  try{
+    const resp=await fetch('/api/ai/options');
+    const result=await resp.json();
+    if(!resp.ok) throw new Error(result.error||'Failed');
+    aiOptions=result;
+    providerEl.innerHTML='';
+    (result.providers||[]).forEach(p=>{
+      const opt=document.createElement('option');
+      opt.value=p.id; opt.textContent=p.label+(p.enabled?'':' (missing API key)');
+      providerEl.appendChild(opt);
+    });
+    providerEl.value=result.default_provider||(result.providers&&result.providers[0]&&result.providers[0].id)||'cloud';
+    onAIProviderChange();
+    if(statusEl) statusEl.textContent='Ready · '+providerEl.value+' · '+modelEl.value;
+  }catch(err){
+    if(statusEl) statusEl.textContent='Backend not connected — run: python app.py';
+  }
+}
+
+function onAIProviderChange(){
+  const provider=document.getElementById('llm-provider').value;
+  const modelEl=document.getElementById('llm-model');
+  const models=(aiOptions.models_by_provider&&aiOptions.models_by_provider[provider])||[];
+  modelEl.innerHTML='';
+  if(models.length===0){
+    const opt=document.createElement('option'); opt.value=''; opt.textContent='(no models discovered)';
+    modelEl.appendChild(opt);
+  } else {
+    models.forEach(m=>{ const opt=document.createElement('option'); opt.value=m; opt.textContent=m; modelEl.appendChild(opt); });
+  }
+}
+
+async function askComplianceAI(){
+  const btn=document.getElementById('llm-submit-btn');
+  const statusEl=document.getElementById('llm-status');
+  const suggestionsEl=document.getElementById('llm-suggestions');
+  const provider=document.getElementById('llm-provider').value;
+  const model=document.getElementById('llm-model').value;
+  const query=document.getElementById('llm-query').value.trim();
+  if(!query) return;
+  aiChatMessages.push({role:'user',content:query}); renderAIChat();
+  btn.disabled=true; btn.textContent='⧆ Thinking…';
+  if(statusEl) statusEl.textContent='Querying '+provider+':'+model+' …';
+  const meta=getMeta();
+  const payload={
+    provider,model,session_id:getAISessionId(),query,state,notes,
+    session:{user:meta.user,project:meta.project,experiment:meta.exp,run_number:meta.run}
+  };
+  try{
+    const resp=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const result=await resp.json();
+    if(!resp.ok||!result.success) throw new Error(result.error||'AI request failed');
+    if(result.state){ state=result.state; }
+    if(result.notes){ notes=result.notes; }
+    renderAll(); saveToStorage();
+    aiChatMessages.push({role:'assistant',content:result.response||'(no response)'}); renderAIChat();
+    document.getElementById('llm-query').value='';
+    const events=result.tool_events||[];
+    suggestionsEl.textContent=events.length?JSON.stringify(events,null,2):'No tool calls executed.';
+    if(statusEl) statusEl.textContent='Done · '+result.provider+':'+result.model+(result.summary?' · '+result.summary.compliance_pct+'%':'');
+    showToast('AI response received','success');
+  }catch(err){
+    aiChatMessages.push({role:'assistant',content:'Error: '+String(err)}); renderAIChat();
+    if(statusEl) statusEl.textContent='AI request failed';
+    showToast('AI error — is Flask running?','error');
+  }finally{
+    btn.disabled=false; btn.textContent='⧆ Ask Compliance AI';
+  }
+}
+
+// ════════════════════════════════════════════════════════
+// REPORT
+// ════════════════════════════════════════════════════════
+function generateReport(){
+  let total=0,checked=0,na=0,auto=0,reqPend=[],recPend=[],autoPend=[];
+  Object.entries(SECTIONS).forEach(([,sec])=>Object.entries(sec.cats).forEach(([,cat])=>cat.items.forEach(item=>{
+    total++;
+    const st=state[item.id];
+    if(st==='checked') checked++;
+    else if(st==='na') na++;
+    else if(st==='auto'){auto++;autoPend.push({sec:sec.title,cat:cat.name,label:item.label,id:item.id});}
+    else if(item.level==='req') reqPend.push({sec:sec.title,cat:cat.name,label:item.label,id:item.id});
+    else if(item.level==='rec') recPend.push({sec:sec.title,cat:cat.name,label:item.label,id:item.id});
+  })));
+  const meta=getMeta();
+  const pct=Math.round((checked+na+auto)/total*100);
+  const now=new Date().toISOString().split('T')[0];
+  const status=pct===0?'NOT STARTED':pct<50?'INSUFFICIENT':pct<75?'PARTIAL':pct<100?'SUBSTANTIAL':'FULL COMPLIANCE';
+  const report=`NEURAL RECORDING COMPLIANCE REPORT
+IEEE P2794 — Reporting Standard for In-Vivo Neural Interface Research
+ISO 22077-2022 — Health Informatics: Medical Waveform Format
+Eiber et al., IEEE OJEMB Vol. 2, 2021
+${'─'.repeat(60)}
+STUDY DETAILS
+  Author / Evaluator : ${meta.user||'—'}
+  Project            : ${meta.project||'—'}
+  Experiment         : ${meta.exp||'—'}
+  Run                : ${meta.run||'1'}
+  Generated          : ${now}
+${'─'.repeat(60)}
+SUMMARY
+  Total checklist items    : ${total}
+  Manually confirmed       : ${checked}
+  Auto-detected (unconf.)  : ${auto}
+  Marked N/A               : ${na}
+  Outstanding (required)   : ${reqPend.length}
+  Outstanding (recommended): ${recPend.length}
+  Overall compliance       : ${pct}%
+  STATUS                   : ${status}
+
+  NOTE: Auto-detected items (~) counted in score but must
+  be manually confirmed before submission.
+${'─'.repeat(60)}
+SECTION BREAKDOWN
+${Object.entries(SECTIONS).map(([,sec])=>{
+  let t=0,d=0;
+  Object.values(sec.cats).forEach(cat=>cat.items.forEach(item=>{t++;if(state[item.id])d++;}));
+  const p=Math.round(d/t*100);
+  return'  '+sec.tag.padEnd(18)+sec.title.padEnd(26)+'█'.repeat(Math.round(p/5))+'░'.repeat(20-Math.round(p/5))+' '+p+'%';
+}).join('\n')}
+${'─'.repeat(60)}
+OUTSTANDING REQUIRED ITEMS (${reqPend.length})
+${reqPend.length===0?'  ✓ All required items addressed.':reqPend.map((r,i)=>`  ${String(i+1).padStart(2)}. [${r.id}] ${r.sec} — ${r.cat}\n      ${r.label}`).join('\n')}
+${'─'.repeat(60)}
+AUTO-DETECTED (AWAITING CONFIRMATION) (${autoPend.length})
+${autoPend.length===0?'  ✓ No unconfirmed items.':autoPend.map((r,i)=>`  ${String(i+1).padStart(2)}. [${r.id}] ${r.label}`).join('\n')}
+${'─'.repeat(60)}
+NOTES
+${Object.entries(notes).filter(([,v])=>v).map(([k,v])=>`  [${k}] ${v}`).join('\n')||'  No notes recorded.'}
+${'─'.repeat(60)}
+Cite as: Neural Recording Compliance Tool, based on IEEE P2794.
+Eiber et al. (2021). IEEE OJEMB Vol.2. DOI: 10.1109/OJEMB.2021.3103598
+`;
+  document.getElementById('report-text').textContent=report;
+  const green='<li class="missing-item"><span class="missing-dot" style="background:var(--green)"></span><span>';
+  document.getElementById('missing-req').innerHTML=reqPend.length===0?green+'All required items addressed ✓</span></li>':reqPend.map(r=>`<li class="missing-item"><span class="missing-dot dot-req"></span><span><strong>[${r.id}]</strong> ${r.label} <em style="color:var(--text-dim)">— ${r.sec}</em></span></li>`).join('');
+  document.getElementById('missing-rec').innerHTML=recPend.length===0?green+'All recommended items addressed ✓</span></li>':recPend.map(r=>`<li class="missing-item"><span class="missing-dot dot-rec"></span><span><strong>[${r.id}]</strong> ${r.label} <em style="color:var(--text-dim)">— ${r.sec}</em></span></li>`).join('');
+  document.getElementById('missing-auto').innerHTML=autoPend.length===0?green+'No unconfirmed auto-detected items ✓</span></li>':autoPend.map(r=>`<li class="missing-item"><span class="missing-dot" style="background:var(--amber)"></span><span><strong>[${r.id}]</strong> ${r.label} <em style="color:var(--text-dim)">— ${r.sec}</em></span></li>`).join('');
+}
+
+function copyReport(){ navigator.clipboard.writeText(document.getElementById('report-text').textContent).then(()=>showToast('Report copied','success')); }
+
+function resetAll(){
+  if(!confirm('Reset all checklist items and notes? This cannot be undone.')) return;
+  state={}; notes={}; openNotes={}; openHints={};
+  initState(); renderAll(); saveToStorage();
+  showToast('Checklist reset','info');
+}
+
+// ════════════════════════════════════════════════════════
+// TOAST
+// ════════════════════════════════════════════════════════
+function showToast(msg,type='info'){
+  const c=document.getElementById('toast-container'); if(!c) return;
+  const t=document.createElement('div'); t.className='toast toast-'+type; t.textContent=msg;
+  c.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity 0.3s';setTimeout(()=>t.remove(),350);},4000);
+}
+
+// ════════════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded',()=>{
+  initState();
+  loadFromStorage();
+  buildSectionCards();
+  renderAll();
+  loadAIOptions();
+  // Reload AI history when session fields change
+  ['session-user','session-project','session-experiment','session-run'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el){ el.addEventListener('blur',loadAIHistoryIfReady); }
+  });
+});
+</script>
+</body>
+</html>
