@@ -1449,6 +1449,13 @@
               Model
               <select id="llm-model" class="llm-textarea" style="min-height:44px;padding:0.5rem 0.65rem;"></select>
             </label>
+            <label
+              style="display:flex;flex-direction:column;gap:0.35rem;font-size:12px;color:var(--text-bright);min-width:280px;">
+              API Token (optional)
+              <input id="llm-api-token" type="password" class="llm-textarea"
+                style="min-height:44px;padding:0.5rem 0.65rem;resize:none;"
+                placeholder="Used for /api/ai/* when backend token auth is enabled" oninput="saveAIToken()" />
+            </label>
             <button class="btn btn-ghost" onclick="loadAIOptions()">↻ Refresh Models</button>
           </div>
           <div style="margin-bottom:0.5rem;font-size:12px;font-weight:600;color:var(--text-bright);">Query</div>
@@ -2086,6 +2093,42 @@ ${Object.entries(notes).filter(([k, v]) => v).map(([k, v]) => `  [${k}] ${v}`).j
       return [normalize(user), normalize(project), normalize(experiment), normalize(runNum)].join('|');
     }
 
+    function getAIToken() {
+      const tokenEl = document.getElementById('llm-api-token');
+      return (tokenEl && tokenEl.value ? tokenEl.value : '').trim();
+    }
+
+    function getAIHeaders(includeJson = false) {
+      const headers = {};
+      if (includeJson) headers['Content-Type'] = 'application/json';
+      const token = getAIToken();
+      if (token) headers['X-API-Token'] = token;
+      return headers;
+    }
+
+    function saveAIToken() {
+      try {
+        const token = getAIToken();
+        if (token) {
+          localStorage.setItem('rsnir_ai_api_token', token);
+        } else {
+          localStorage.removeItem('rsnir_ai_api_token');
+        }
+      } catch (err) {
+        console.warn('Unable to persist AI token locally:', err);
+      }
+    }
+
+    function loadAIToken() {
+      try {
+        const token = localStorage.getItem('rsnir_ai_api_token') || '';
+        const tokenEl = document.getElementById('llm-api-token');
+        if (tokenEl) tokenEl.value = token;
+      } catch (err) {
+        console.warn('Unable to load persisted AI token:', err);
+      }
+    }
+
     function escapeHTML(text) {
       return String(text)
         .replace(/&/g, '&amp;')
@@ -2114,7 +2157,9 @@ ${Object.entries(notes).filter(([k, v]) => v).map(([k, v]) => `  [${k}] ${v}`).j
       const statusEl = document.getElementById('llm-status');
       const sessionId = getAISessionId();
       try {
-        const resp = await fetch('/api/ai/history?session_id=' + encodeURIComponent(sessionId));
+        const resp = await fetch('/api/ai/history?session_id=' + encodeURIComponent(sessionId), {
+          headers: getAIHeaders(),
+        });
         const result = await resp.json();
         if (!resp.ok || !result.success) {
           throw new Error(result.error || 'Failed to load AI history');
@@ -2137,7 +2182,9 @@ ${Object.entries(notes).filter(([k, v]) => v).map(([k, v]) => `  [${k}] ${v}`).j
 
       statusEl.textContent = 'Loading model providers...';
       try {
-        const resp = await fetch('/api/ai/options');
+        const resp = await fetch('/api/ai/options', {
+          headers: getAIHeaders(),
+        });
         const result = await resp.json();
         if (!resp.ok) throw new Error(result.error || 'Failed to load AI options');
 
@@ -2225,7 +2272,7 @@ ${Object.entries(notes).filter(([k, v]) => v).map(([k, v]) => `  [${k}] ${v}`).j
       try {
         const resp = await fetch('/api/ai/chat', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAIHeaders(true),
           body: JSON.stringify(payload),
         });
         const result = await resp.json();
@@ -2316,6 +2363,7 @@ ${Object.entries(notes).filter(([k, v]) => v).map(([k, v]) => `  [${k}] ${v}`).j
       initState();
       buildSectionCards();
       renderAll();
+      loadAIToken();
       loadAIOptions();
       loadAIHistory();
 

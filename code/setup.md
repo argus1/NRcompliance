@@ -137,7 +137,28 @@ export LLM_LOCAL_MODEL="local-model"
 
 # Optional default provider selected on page load: cloud | local
 export LLM_DEFAULT_PROVIDER="cloud"
+
+# Optional robustness tuning
+export LLM_MODEL_LIST_TIMEOUT_SEC="4"
+export LLM_CHAT_TIMEOUT_SEC="60"
+export LLM_HTTP_MAX_RETRIES="2"
+export LLM_HTTP_BACKOFF_SEC="0.6"
+export LLM_RETRY_POST="1"
+
+# Optional: protect all /api/ai/* endpoints with a token
+export AI_API_TOKEN="<set-a-random-secret-token>"
+
+# Optional request log verbosity
+export LOG_LEVEL="INFO"
 ```
+
+#### Robustness behavior notes
+
+- The backend now adds request IDs (`X-Request-Id`) and logs request duration/status.
+- OpenAI-compatible upstream calls now support retry + exponential backoff for transient failures (e.g., `429`, `5xx`, connection timeouts).
+- If `AI_API_TOKEN` is set, calls to `/api/ai/options`, `/api/ai/chat`, and `/api/ai/history` must include either:
+   - `X-API-Token: <token>`
+   - `Authorization: Bearer <token>`
 
 ### 6.2 LM Studio Notes
 

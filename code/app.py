@@ -8,12 +8,16 @@ through LM Studio.
 from __future__ import annotations
 
 import json
+import logging
 import os
+import secrets
+import time
+import uuid
 from datetime import datetime, timezone
 from typing import Any
 
 import requests
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, g, jsonify, request, send_from_directory
 
 from rag_mcp_stub import ChromaMCPStub
 
@@ -63,6 +67,21 @@ PROVIDER_CONFIGS: dict[str, dict[str, str]] = {
         "default_model": os.environ.get("LLM_LOCAL_MODEL", "local-model"),
     },
 }
+
+LLM_MODEL_LIST_TIMEOUT_SEC = float(os.environ.get("LLM_MODEL_LIST_TIMEOUT_SEC", "4"))
+LLM_CHAT_TIMEOUT_SEC = float(os.environ.get("LLM_CHAT_TIMEOUT_SEC", "60"))
+LLM_HTTP_MAX_RETRIES = max(0, int(os.environ.get("LLM_HTTP_MAX_RETRIES", "2")))
+LLM_HTTP_BACKOFF_SEC = max(0.0, float(os.environ.get("LLM_HTTP_BACKOFF_SEC", "0.6")))
+LLM_RETRY_POST = os.environ.get("LLM_RETRY_POST", "1") == "1"
+AI_API_TOKEN = os.environ.get("AI_API_TOKEN", "").strip()
+AI_REQUIRE_TOKEN = bool(AI_API_TOKEN)
+
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+logging.basicConfig(
+    level=getattr(logging, LOG_LEVEL, logging.INFO),
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+LOGGER = logging.getLogger("nrcompliance.api")
 
 RAG_STUB = ChromaMCPStub()
 
@@ -146,6 +165,33 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
 # Routes
 # ---------------------------------------------------------------------------
 
+
+@app.before_request
+def _assign_request_context() -> None:
+    g.request_id = request.headers.get("X-Request-Id") or str(uuid.uuid4())
+    g.request_start = time.perf_counter()
+
+
+@app.after_request
+def _attach_request_headers(response):
+    request_id = getattr(g, "request_id", "")
+    if request_id:
+        response.headers["X-Request-Id"] = request_id
+
+    start = getattr(g, "request_start", None)
+    if start is not None:
+        elapsed_ms = (time.perf_counter() - start) * 1000.0
+        LOGGER.info(
+            "request_complete id=%s method=%s path=%s status=%s duration_ms=%.2f remote=%s",
+            request_id,
+            request.method,
+            request.path,
+            response.status_code,
+            elapsed_ms,
+            request.remote_addr,
+        )
+    return response
+
 @app.route("/")
 def index():
     """Serve the compliance tool HTML."""
@@ -212,6 +258,10 @@ def get_session(index: int):
 @app.route("/api/ai/options", methods=["GET"])
 def get_ai_options():
     """Return available AI providers and models for dropdown selection."""
+    auth_error = _require_ai_api_token()
+    if auth_error:
+        return auth_error
+
     providers: list[dict[str, Any]] = []
     models_by_provider: dict[str, list[str]] = {}
 
@@ -247,6 +297,10 @@ def get_ai_options():
 @app.route("/api/ai/chat", methods=["POST"])
 def ai_chat():
     """Run AI assistant with tool-calling over checklist state and notes."""
+    auth_error = _require_ai_api_token()
+    if auth_error:
+        return auth_error
+
     data = request.get_json(force=True)
     query = (data.get("query") or "").strip()
     if not query:
@@ -379,6 +433,10 @@ def ai_chat():
 @app.route("/api/ai/history", methods=["GET"])
 def get_ai_history():
     """Return persisted AI chat history for one session."""
+    auth_error = _require_ai_api_token()
+    if auth_error:
+        return auth_error
+
     session_id = (request.args.get("session_id") or "").strip()
     if not session_id:
         return jsonify({"success": False, "error": "session_id is required"}), 400
@@ -589,6 +647,93 @@ def _execute_tool(
     return fn(args, state, notes)
 
 
+def _require_ai_api_token():
+    if not AI_REQUIRE_TOKEN:
+        return None
+
+    supplied = (request.headers.get("X-API-Token") or "").strip()
+    if not supplied:
+        auth = (request.headers.get("Authorization") or "").strip()
+        if auth.lower().startswith("bearer "):
+            supplied = auth[7:].strip()
+
+    if not supplied or not secrets.compare_digest(supplied, AI_API_TOKEN):
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Unauthorized AI API access. Provide valid API token.",
+                }
+            ),
+            401,
+        )
+    return None
+
+
+def _is_retriable_status(status_code: int) -> bool:
+    return status_code in {408, 409, 425, 429, 500, 502, 503, 504}
+
+
+def _should_retry(method: str, status_code: int | None = None) -> bool:
+    m = method.upper()
+    if m in {"GET", "HEAD", "OPTIONS"}:
+        return True
+    if m == "POST" and LLM_RETRY_POST:
+        return True
+    if status_code is not None and status_code in {408, 425, 429, 503}:
+        return True
+    return False
+
+
+def _http_request_with_retries(method: str, url: str, timeout: float, **kwargs) -> requests.Response:
+    last_exc: Exception | None = None
+    retries = LLM_HTTP_MAX_RETRIES
+
+    for attempt in range(retries + 1):
+        try:
+            response = requests.request(method=method, url=url, timeout=timeout, **kwargs)
+            if (
+                _is_retriable_status(response.status_code)
+                and attempt < retries
+                and _should_retry(method, response.status_code)
+            ):
+                backoff = LLM_HTTP_BACKOFF_SEC * (2**attempt)
+                LOGGER.warning(
+                    "upstream_retry id=%s method=%s url=%s status=%s attempt=%s/%s backoff_sec=%.2f",
+                    getattr(g, "request_id", "-"),
+                    method,
+                    url,
+                    response.status_code,
+                    attempt + 1,
+                    retries + 1,
+                    backoff,
+                )
+                time.sleep(backoff)
+                continue
+            return response
+        except (requests.Timeout, requests.ConnectionError) as exc:
+            last_exc = exc
+            if attempt < retries and _should_retry(method):
+                backoff = LLM_HTTP_BACKOFF_SEC * (2**attempt)
+                LOGGER.warning(
+                    "upstream_retry id=%s method=%s url=%s reason=%s attempt=%s/%s backoff_sec=%.2f",
+                    getattr(g, "request_id", "-"),
+                    method,
+                    url,
+                    exc.__class__.__name__,
+                    attempt + 1,
+                    retries + 1,
+                    backoff,
+                )
+                time.sleep(backoff)
+                continue
+            raise RuntimeError(f"Upstream request failed: {exc}") from exc
+        except requests.RequestException as exc:
+            raise RuntimeError(f"Upstream request failed: {exc}") from exc
+
+    raise RuntimeError(f"Upstream request failed after retries: {last_exc}")
+
+
 def _list_openai_models(config: dict[str, str]) -> list[str]:
     base_url = config["base_url"].rstrip("/")
     headers = {"Content-Type": "application/json"}
@@ -596,13 +741,30 @@ def _list_openai_models(config: dict[str, str]) -> list[str]:
         headers["Authorization"] = f"Bearer {config['api_key']}"
 
     try:
-        resp = requests.get(f"{base_url}/models", headers=headers, timeout=4)
+        resp = _http_request_with_retries(
+            "GET",
+            f"{base_url}/models",
+            headers=headers,
+            timeout=LLM_MODEL_LIST_TIMEOUT_SEC,
+        )
         if resp.ok:
             payload = resp.json()
             data = payload.get("data") or []
             ids = [entry.get("id") for entry in data if entry.get("id")]
             return sorted(set(ids))
-    except Exception:
+        LOGGER.warning(
+            "model_discovery_failed id=%s base_url=%s status=%s",
+            getattr(g, "request_id", "-"),
+            base_url,
+            resp.status_code,
+        )
+    except Exception as exc:
+        LOGGER.warning(
+            "model_discovery_error id=%s base_url=%s error=%s",
+            getattr(g, "request_id", "-"),
+            base_url,
+            exc,
+        )
         return []
     return []
 
@@ -622,19 +784,25 @@ def _openai_chat_completion(
     if config.get("api_key"):
         headers["Authorization"] = f"Bearer {config['api_key']}"
 
-    resp = requests.post(
+    resp = _http_request_with_retries(
+        "POST",
         f"{base_url}/chat/completions",
         headers=headers,
         json=payload,
-        timeout=60,
+        timeout=LLM_CHAT_TIMEOUT_SEC,
     )
     if not resp.ok:
-        raise RuntimeError(f"LLM request failed ({resp.status_code}): {resp.text[:500]}")
+        raise RuntimeError(
+            f"LLM request failed ({resp.status_code}) [{getattr(g, 'request_id', '-')}]"
+            f": {resp.text[:500]}"
+        )
 
     body = resp.json()
     choices = body.get("choices") or []
     if not choices:
-        raise RuntimeError("LLM response had no choices")
+        raise RuntimeError(
+            f"LLM response had no choices [{getattr(g, 'request_id', '-')}]"
+        )
     return choices[0].get("message") or {}
 
 
