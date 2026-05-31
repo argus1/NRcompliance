@@ -111,7 +111,7 @@ Replace the local JSON storage with a proper database by editing the `_save_to_l
 
 ---
 
-## 6. AI Compliance Assistant (Cloud + Local LM Studio)
+## 6. AI Compliance Assistant (Cloud + Anthropic + Local LM Studio)
 
 The AI panel now supports selectable providers and models in dropdowns.
 

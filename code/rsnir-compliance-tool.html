@@ -1426,8 +1426,9 @@
         <div class="section-header">
           <div class="section-tag">AI Assistant</div>
           <div class="section-title">AI Compliance Assistant</div>
-          <div class="section-desc">Natural language compliance queries with selectable cloud frontier and LM Studio
-            local models. The assistant can update checklist state and notes via backend tool calls.</div>
+          <div class="section-desc">Natural language compliance queries with selectable OpenAI-compatible cloud,
+            Anthropic Claude, and LM Studio local models. The assistant can update checklist state and notes via
+            backend tool calls.</div>
         </div>
 
         <div class="llm-panel">
@@ -1435,6 +1436,7 @@
           <p style="font-size:13px;color:var(--text);margin-bottom:1.25rem;line-height:1.65;">
             Select a provider and model, then ask compliance questions or request checklist updates.
             The assistant can invoke backend tools to check/uncheck items, mark N/A, and write notes.
+            Supported providers include OpenAI-compatible APIs, Anthropic Claude, and local LM Studio.
             RAG retrieval is connected as a Chroma MCP stub for future standards-grounded expansion.
           </p>
           <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.75rem;align-items:flex-end;">
