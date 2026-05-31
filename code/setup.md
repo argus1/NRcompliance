@@ -116,6 +116,7 @@ Replace the local JSON storage with a proper database by editing the `_save_to_l
 The AI panel now supports selectable providers and models in dropdowns.
 
 - **Cloud Frontier models** via OpenAI-compatible API
+- **Anthropic Claude models** via Anthropic Messages API
 - **Local models** via **LM Studio** OpenAI-compatible server
 - Tool calls for checklist actions (`check`, `uncheck/clear`, `mark N/A`, `set notes`)
 - RAG retrieval via a **Chroma MCP stub** (`rag_mcp_stub.py`) for future expansion
@@ -130,12 +131,19 @@ export LLM_CLOUD_BASE_URL="https://api.openai.com/v1"
 export LLM_CLOUD_API_KEY="<your_api_key>"
 export LLM_CLOUD_MODEL="gpt-4o-mini"
 
+# Anthropic provider (Claude Messages API)
+export LLM_ANTHROPIC_BASE_URL="https://api.anthropic.com/v1"
+export LLM_ANTHROPIC_API_KEY="<your_anthropic_api_key>"
+export LLM_ANTHROPIC_MODEL="claude-3-5-sonnet-latest"
+export LLM_ANTHROPIC_VERSION="2023-06-01"
+export LLM_ANTHROPIC_MAX_TOKENS="1200"
+
 # Local provider (LM Studio OpenAI-compatible server)
 export LLM_LOCAL_BASE_URL="http://127.0.0.1:1234/v1"
 export LLM_LOCAL_API_KEY="lm-studio"
 export LLM_LOCAL_MODEL="local-model"
 
-# Optional default provider selected on page load: cloud | local
+# Optional default provider selected on page load: cloud | anthropic | local
 export LLM_DEFAULT_PROVIDER="cloud"
 
 # Optional robustness tuning
@@ -156,6 +164,7 @@ export LOG_LEVEL="INFO"
 
 - The backend now adds request IDs (`X-Request-Id`) and logs request duration/status.
 - OpenAI-compatible upstream calls now support retry + exponential backoff for transient failures (e.g., `429`, `5xx`, connection timeouts).
+- Anthropic upstream calls also use the same retry/backoff controls.
 - If `AI_API_TOKEN` is set, calls to `/api/ai/options`, `/api/ai/chat`, and `/api/ai/history` must include either:
    - `X-API-Token: <token>`
    - `Authorization: Bearer <token>`
@@ -170,9 +179,10 @@ export LOG_LEVEL="INFO"
 
 Tool-calling is wired in the backend, but runtime behavior depends on the selected model:
 
-1. The selected provider/model must support OpenAI-style function/tool calling.
-2. For LM Studio, the loaded model must support tool calls through LM Studio's OpenAI-compatible chat-completions interface.
-3. If a model does not support tool calling, responses may be plain text with no `tool_calls` payload.
+1. The selected provider/model must support tool calling.
+2. For OpenAI-compatible providers (cloud/local), models must support OpenAI-style function/tool calls.
+3. For Anthropic, Claude models must support tool use through the Messages API.
+4. If a model does not support tool calling, responses may be plain text with no `tool_calls` payload.
 
 ### 6.4 Available AI Endpoints
 

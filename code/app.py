@@ -55,12 +55,23 @@ DEFAULT_PROVIDER = os.environ.get("LLM_DEFAULT_PROVIDER", "cloud")
 
 PROVIDER_CONFIGS: dict[str, dict[str, str]] = {
     "cloud": {
+        "api_type": "openai",
         "label": "Cloud Frontier (OpenAI-compatible)",
         "base_url": os.environ.get("LLM_CLOUD_BASE_URL", "https://api.openai.com/v1"),
         "api_key": os.environ.get("LLM_CLOUD_API_KEY", ""),
         "default_model": os.environ.get("LLM_CLOUD_MODEL", "gpt-4o-mini"),
     },
+    "anthropic": {
+        "api_type": "anthropic",
+        "label": "Anthropic Claude",
+        "base_url": os.environ.get("LLM_ANTHROPIC_BASE_URL", "https://api.anthropic.com/v1"),
+        "api_key": os.environ.get("LLM_ANTHROPIC_API_KEY", ""),
+        "default_model": os.environ.get(
+            "LLM_ANTHROPIC_MODEL", "claude-3-5-sonnet-latest"
+        ),
+    },
     "local": {
+        "api_type": "openai",
         "label": "Local LM Studio (OpenAI-compatible)",
         "base_url": os.environ.get("LLM_LOCAL_BASE_URL", "http://127.0.0.1:1234/v1"),
         "api_key": os.environ.get("LLM_LOCAL_API_KEY", "lm-studio"),
@@ -73,6 +84,8 @@ LLM_CHAT_TIMEOUT_SEC = float(os.environ.get("LLM_CHAT_TIMEOUT_SEC", "60"))
 LLM_HTTP_MAX_RETRIES = max(0, int(os.environ.get("LLM_HTTP_MAX_RETRIES", "2")))
 LLM_HTTP_BACKOFF_SEC = max(0.0, float(os.environ.get("LLM_HTTP_BACKOFF_SEC", "0.6")))
 LLM_RETRY_POST = os.environ.get("LLM_RETRY_POST", "1") == "1"
+ANTHROPIC_API_VERSION = os.environ.get("LLM_ANTHROPIC_VERSION", "2023-06-01")
+ANTHROPIC_MAX_TOKENS = int(os.environ.get("LLM_ANTHROPIC_MAX_TOKENS", "1200"))
 AI_API_TOKEN = os.environ.get("AI_API_TOKEN", "").strip()
 AI_REQUIRE_TOKEN = bool(AI_API_TOKEN)
 
@@ -266,7 +279,7 @@ def get_ai_options():
     models_by_provider: dict[str, list[str]] = {}
 
     for provider_key, config in PROVIDER_CONFIGS.items():
-        models = _list_openai_models(config)
+        models = _list_provider_models(config)
         if not models:
             models = [config["default_model"]]
         models_by_provider[provider_key] = models
@@ -276,7 +289,9 @@ def get_ai_options():
                 "label": config["label"],
                 "base_url": config["base_url"],
                 "default_model": config["default_model"],
-                "enabled": bool(config["api_key"]) if provider_key == "cloud" else True,
+                "enabled": (
+                    True if provider_key == "local" else bool(config.get("api_key"))
+                ),
             }
         )
 
@@ -316,11 +331,15 @@ def ai_chat():
     if model:
         cfg["default_model"] = model
 
-    if provider == "cloud" and not cfg.get("api_key"):
+    if provider in {"cloud", "anthropic"} and not cfg.get("api_key"):
         return jsonify(
             {
                 "success": False,
-                "error": "Cloud provider is selected but LLM_CLOUD_API_KEY is not set.",
+                "error": (
+                    "Cloud provider is selected but LLM_CLOUD_API_KEY is not set."
+                    if provider == "cloud"
+                    else "Anthropic provider is selected but LLM_ANTHROPIC_API_KEY is not set."
+                ),
             }
         ), 400
 
@@ -361,7 +380,7 @@ def ai_chat():
 
     try:
         for _ in range(6):
-            assistant_msg = _openai_chat_completion(cfg, messages, TOOL_DEFINITIONS)
+            assistant_msg = _provider_chat_completion(cfg, messages, TOOL_DEFINITIONS)
             tool_calls = assistant_msg.get("tool_calls") or []
 
             if not tool_calls:
@@ -734,6 +753,13 @@ def _http_request_with_retries(method: str, url: str, timeout: float, **kwargs) 
     raise RuntimeError(f"Upstream request failed after retries: {last_exc}")
 
 
+def _list_provider_models(config: dict[str, str]) -> list[str]:
+    api_type = config.get("api_type", "openai")
+    if api_type == "anthropic":
+        return _list_anthropic_models(config)
+    return _list_openai_models(config)
+
+
 def _list_openai_models(config: dict[str, str]) -> list[str]:
     base_url = config["base_url"].rstrip("/")
     headers = {"Content-Type": "application/json"}
@@ -767,6 +793,52 @@ def _list_openai_models(config: dict[str, str]) -> list[str]:
         )
         return []
     return []
+
+
+def _list_anthropic_models(config: dict[str, str]) -> list[str]:
+    base_url = config["base_url"].rstrip("/")
+    headers = {
+        "Content-Type": "application/json",
+        "x-api-key": config.get("api_key", ""),
+        "anthropic-version": ANTHROPIC_API_VERSION,
+    }
+
+    try:
+        resp = _http_request_with_retries(
+            "GET",
+            f"{base_url}/models",
+            headers=headers,
+            timeout=LLM_MODEL_LIST_TIMEOUT_SEC,
+        )
+        if resp.ok:
+            payload = resp.json()
+            data = payload.get("data") or []
+            ids = [entry.get("id") for entry in data if entry.get("id")]
+            return sorted(set(ids))
+        LOGGER.warning(
+            "model_discovery_failed id=%s base_url=%s status=%s",
+            getattr(g, "request_id", "-"),
+            base_url,
+            resp.status_code,
+        )
+    except Exception as exc:
+        LOGGER.warning(
+            "model_discovery_error id=%s base_url=%s error=%s",
+            getattr(g, "request_id", "-"),
+            base_url,
+            exc,
+        )
+        return []
+    return []
+
+
+def _provider_chat_completion(
+    config: dict[str, str], messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+) -> dict[str, Any]:
+    api_type = config.get("api_type", "openai")
+    if api_type == "anthropic":
+        return _anthropic_chat_completion(config, messages, tools)
+    return _openai_chat_completion(config, messages, tools)
 
 
 def _openai_chat_completion(
@@ -804,6 +876,162 @@ def _openai_chat_completion(
             f"LLM response had no choices [{getattr(g, 'request_id', '-')}]"
         )
     return choices[0].get("message") or {}
+
+
+def _anthropic_tools_from_openai(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    converted: list[dict[str, Any]] = []
+    for tool in tools:
+        fn = tool.get("function") or {}
+        name = fn.get("name")
+        if not name:
+            continue
+        converted.append(
+            {
+                "name": name,
+                "description": fn.get("description") or "",
+                "input_schema": fn.get("parameters") or {"type": "object", "properties": {}},
+            }
+        )
+    return converted
+
+
+def _append_anthropic_message(
+    target: list[dict[str, Any]], role: str, blocks: list[dict[str, Any]]
+) -> None:
+    if not blocks:
+        return
+    if target and target[-1]["role"] == role:
+        target[-1]["content"].extend(blocks)
+        return
+    target.append({"role": role, "content": list(blocks)})
+
+
+def _openai_messages_to_anthropic(
+    messages: list[dict[str, Any]],
+) -> tuple[str, list[dict[str, Any]]]:
+    system_parts: list[str] = []
+    anthropic_messages: list[dict[str, Any]] = []
+
+    for msg in messages:
+        role = msg.get("role")
+        if role == "system":
+            content = str(msg.get("content") or "").strip()
+            if content:
+                system_parts.append(content)
+            continue
+
+        if role == "user":
+            text = str(msg.get("content") or "")
+            _append_anthropic_message(
+                anthropic_messages,
+                "user",
+                [{"type": "text", "text": text}],
+            )
+            continue
+
+        if role == "assistant":
+            blocks: list[dict[str, Any]] = []
+            text = str(msg.get("content") or "")
+            if text.strip():
+                blocks.append({"type": "text", "text": text})
+
+            for call in msg.get("tool_calls") or []:
+                fn = call.get("function") or {}
+                raw_args = fn.get("arguments") or "{}"
+                try:
+                    parsed_args = json.loads(raw_args)
+                except json.JSONDecodeError:
+                    parsed_args = {}
+                blocks.append(
+                    {
+                        "type": "tool_use",
+                        "id": call.get("id") or "tool_call",
+                        "name": fn.get("name") or "unknown_tool",
+                        "input": parsed_args,
+                    }
+                )
+
+            _append_anthropic_message(anthropic_messages, "assistant", blocks)
+            continue
+
+        if role == "tool":
+            _append_anthropic_message(
+                anthropic_messages,
+                "user",
+                [
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": msg.get("tool_call_id") or "tool_call",
+                        "content": str(msg.get("content") or ""),
+                    }
+                ],
+            )
+
+    system_text = "\n\n".join(p for p in system_parts if p)
+    return system_text, anthropic_messages
+
+
+def _anthropic_chat_completion(
+    config: dict[str, str], messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+) -> dict[str, Any]:
+    base_url = config["base_url"].rstrip("/")
+    system_prompt, anthropic_messages = _openai_messages_to_anthropic(messages)
+    anthropic_tools = _anthropic_tools_from_openai(tools)
+
+    payload: dict[str, Any] = {
+        "model": config["default_model"],
+        "max_tokens": ANTHROPIC_MAX_TOKENS,
+        "temperature": 0.2,
+        "messages": anthropic_messages,
+        "tools": anthropic_tools,
+    }
+    if system_prompt:
+        payload["system"] = system_prompt
+
+    headers = {
+        "Content-Type": "application/json",
+        "x-api-key": config.get("api_key", ""),
+        "anthropic-version": ANTHROPIC_API_VERSION,
+    }
+
+    resp = _http_request_with_retries(
+        "POST",
+        f"{base_url}/messages",
+        headers=headers,
+        json=payload,
+        timeout=LLM_CHAT_TIMEOUT_SEC,
+    )
+    if not resp.ok:
+        raise RuntimeError(
+            f"Anthropic request failed ({resp.status_code}) [{getattr(g, 'request_id', '-')}]"
+            f": {resp.text[:500]}"
+        )
+
+    body = resp.json()
+    content_blocks = body.get("content") or []
+    text_parts: list[str] = []
+    tool_calls: list[dict[str, Any]] = []
+
+    for block in content_blocks:
+        block_type = block.get("type")
+        if block_type == "text":
+            text_parts.append(str(block.get("text") or ""))
+        elif block_type == "tool_use":
+            tool_calls.append(
+                {
+                    "id": block.get("id") or "tool_call",
+                    "type": "function",
+                    "function": {
+                        "name": block.get("name") or "unknown_tool",
+                        "arguments": json.dumps(block.get("input") or {}, ensure_ascii=True),
+                    },
+                }
+            )
+
+    return {
+        "content": "\n".join(p for p in text_parts if p).strip(),
+        "tool_calls": tool_calls,
+    }
 
 
 def _submit_to_google_form(record: dict[str, Any]) -> dict[str, Any]:
